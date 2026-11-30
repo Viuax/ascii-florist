@@ -1,7 +1,50 @@
 // Smoke cases. url is relative to the site root.
+import { load } from "../unit/load.mjs";
+load("js/share.js");
+const S = globalThis.FlowerShare;
+const letterHash = () => new URL(S.makeLink("garden-mix", { to: "Mom", m: "line one\n" + "x".repeat(60), from: "Z", env: "sage" }, "https://x.io/")).hash;
 const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 
 export const cases = [
+  {
+    name: "bloom-letter",
+    url: () => "bloom.html?b=garden-mix" + letterHash(),
+    waitMs: 12000,
+    check: async (page) => {
+      const box = await page.$eval("#envelope", (e) => { const r = e.getBoundingClientRect(); return [r.width, r.height]; });
+      assert(box[0] >= 44 && box[1] >= 44, "envelope target " + box);
+      await page.click("#envelope");
+      await new Promise((r) => setTimeout(r, 6000));
+      const r = await page.evaluate(() => {
+        const el = document.querySelector("#letter");
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { text: el.textContent, inside: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, vis: getComputedStyle(el).opacity > 0.9 };
+      });
+      assert(r && r.vis, "letter not visible");
+      for (const t of ["for Mom", "line one", "— Z"]) assert(r.text.includes(t), "letter missing " + t);
+      assert(r.inside, "letter card outside viewport");
+    },
+  },
+  {
+    name: "bloom-no-note",
+    url: "bloom.html?b=tulips",
+    waitMs: 11000,
+    check: async (page) => assert(!(await page.$("#envelope")), "envelope shown without a note"),
+  },
+  {
+    name: "bloom-garbage",
+    url: "bloom.html?b=tulips#%%%",
+    waitMs: 11000,
+    check: async (page) => assert(!(await page.$("#envelope")), "envelope shown for a garbage hash"),
+  },
+  {
+    name: "bloom-unknown",
+    url: "bloom.html?b=nope",
+    waitMs: 4000,
+    sizes: ["desktop"],
+    check: async (page) => assert((await page.evaluate(() => window.__bouquetId)) === "white-lilies", "unknown id must fall back to white-lilies"),
+  },
   {
     name: "send",
     url: "send.html?b=tulips",

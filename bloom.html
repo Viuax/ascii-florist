@@ -8,100 +8,45 @@
   <meta property="og:title" content="someone sent you flowers">
   <meta property="og:description" content="A bouquet, written in letters. Open it and watch it grow.">
   <meta name="theme-color" content="#000000">
+  <link rel="stylesheet" href="css/site.css">
   <style>
-    :root {
-      --bg: #000;
-      --ink: #ecebe3;
-      --dim: #8a897f;
-      --mono: Menlo, "SF Mono", Monaco, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
-      --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    html, body { height: 100%; overflow: hidden; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; background: var(--bg); }
+    #envelope {
+      position: fixed; z-index: 2; padding: 0; border: 0; background: transparent; cursor: pointer;
+      border-radius: 8px; -webkit-tap-highlight-color: transparent;
     }
-    html, body {
-      margin: 0;
-      height: 100%;
-      background: var(--bg);
-      color: var(--ink);
-      overflow: hidden;
-      -webkit-font-smoothing: antialiased;
-    }
-    canvas {
-      position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      display: block;
-      background: var(--bg);
-    }
-    .note {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: max(26px, env(safe-area-inset-bottom));
-      margin: 0 auto;
-      max-width: 36em;
-      padding: 0 20px;
-      text-align: center;
-      pointer-events: none;
-    }
-    .note:empty { display: none; }
-    .note > div + div { margin-top: 8px; }
-    .to {
-      font: italic 26px/1.2 var(--serif);
-      letter-spacing: 0.01em;
-    }
-    .msg {
-      font: 13px/1.65 var(--mono);
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-      color: #d9d8cf;
-    }
-    .from {
-      font: 13px/1.5 var(--mono);
-      color: var(--dim);
-    }
-    .rest { opacity: 0; }
-    .caret { position: relative; }
-    .caret::after {
-      content: "";
-      position: absolute;
-      left: 1px;
-      top: 0.1em;
-      width: 0.55em;
-      height: 1.15em;
-      background: var(--ink);
-      animation: blink 1s steps(1) infinite;
-    }
-    @keyframes blink { 50% { opacity: 0; } }
+    #envelope:focus-visible { outline: 1px dashed var(--accent); }
 
-    .ctl {
-      position: fixed;
-      top: max(14px, env(safe-area-inset-top));
-      font: 12px/1 var(--mono);
-      color: var(--dim);
-      background: none;
-      border: 0;
-      padding: 10px 12px;
-      cursor: pointer;
-      text-decoration: none;
-      opacity: 0;
-      transition: opacity 1.2s ease, color 0.2s;
-      pointer-events: none;
+    .letter-layer {
+      position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center;
+      padding: 24px 16px; background: rgba(0, 0, 0, 0); transition: background .5s ease;
     }
-    .ctl.show { opacity: 1; pointer-events: auto; }
-    .ctl:hover, .ctl:focus-visible { color: var(--ink); outline: none; }
-    #replay { left: max(8px, env(safe-area-inset-left)); }
-    #own { right: max(8px, env(safe-area-inset-right)); }
+    .letter-layer.open { background: rgba(0, 0, 0, .6); }
+    .letter {
+      width: min(92vw, 30em); max-height: calc(100vh - 48px); overflow-y: auto;
+      padding: 26px 24px 14px; background: rgba(0, 0, 0, .82);
+      border-color: transparent; opacity: 1;
+    }
+    .letter::before, .letter::after { opacity: 0; transition: opacity .4s; }
+    .letter.formed { border-color: #3a3a34; transition: border-color .4s; }
+    .letter.formed::before, .letter.formed::after { opacity: 1; }
+    .letter-to { font-size: 24px; line-height: 1.2; margin-bottom: 12px; }
+    .letter-msg { font: 14px/1.7 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: #e6e4da; }
+    .letter-from { margin-top: 14px; color: var(--dim); text-align: right; }
+    .letter-rest { opacity: 0; }
+    .letter-close { margin-top: 10px; color: var(--dim); }
+    .letter-fly { position: fixed; inset: 0; pointer-events: none; font: 14px/1 var(--mono); color: #cfcdc3; }
+    .letter-fly span { position: absolute; transition: transform .7s cubic-bezier(.2, .7, .2, 1), opacity .4s; }
+    .letter-fly.gone span { opacity: 0; }
   </style>
 </head>
 <body>
-  <canvas id="stage" aria-label="An animated bouquet of flowers drawn in text characters"></canvas>
-  <div class="note" id="note" aria-live="polite"></div>
-  <button class="ctl" id="replay" type="button">↻ replay</button>
-  <a class="ctl" id="own" href="index.html">send flowers →</a>
+  <canvas id="stage" aria-label="An animated bouquet drawn in text characters"></canvas>
 
   <script src="js/ascii-engine.js"></script>
-  <script src="js/share.js"></script>
   <script src="js/flora.js"></script>
+  <script src="js/share.js"></script>
   <script src="js/bouquets/white-lilies.js"></script>
   <script src="js/bouquets/garden-mix.js"></script>
   <script src="js/bouquets/pink-lily.js"></script>
@@ -109,89 +54,47 @@
   <script src="js/bouquets/spider-lily.js"></script>
   <script src="js/bouquets/tulips.js"></script>
   <script src="js/catalog.js"></script>
+  <script src="js/letter.js"></script>
   <script>
     (function () {
-      const params = new URLSearchParams(location.search);
-      const bouquet = BOUQUETS[params.get("b")] || BOUQUETS["white-lilies"];
-      const data = FlowerShare.decode(location.hash.slice(1)) || {};
-      const noteEl = document.getElementById("note");
-      const replayBtn = document.getElementById("replay");
-      const ownLink = document.getElementById("own");
+      const bouquet = Catalog.get(new URLSearchParams(location.search).get("b"));
+      window.__bouquetId = bouquet.id;
+      const note = FlowerShare.readNote(location.hash.slice(1));
+      if (note && note.to) document.title = "flowers for " + note.to;
+      const anchor = bouquet.envelopeAnchor;
+      let button = null;
 
-      if (data.to) document.title = "flowers for " + data.to;
-
-      // Lay the note out in full (invisible) so the bouquet can make room for it.
-      const blocks = [];
-      const addBlock = (cls, text) => {
-        if (!text) return;
-        const el = document.createElement("div");
-        el.className = cls;
-        const typed = document.createElement("span");
-        const caret = document.createElement("span");
-        const rest = document.createElement("span");
-        rest.className = "rest";
-        rest.textContent = text;
-        el.append(typed, caret, rest);
-        noteEl.append(el);
-        blocks.push({ text, typed, caret, rest });
-      };
-      addBlock("to", data.to ? "for " + data.to : "");
-      addBlock("msg", data.m);
-      addBlock("from", data.from ? "— " + data.from : "");
-
-      let typing = 0;
-      function typeNote() {
-        clearTimeout(typing);
-        blocks.forEach((b) => {
-          b.typed.textContent = "";
-          b.rest.textContent = b.text;
-          b.caret.className = "";
-        });
-        let bi = 0, ci = 0;
-        const step = () => {
-          const b = blocks[bi];
-          if (!b) return showControls();
-          b.caret.className = "caret";
-          ci++;
-          b.typed.textContent = b.text.slice(0, ci);
-          b.rest.textContent = b.text.slice(ci);
-          if (ci >= b.text.length) {
-            if (bi < blocks.length - 1) b.caret.className = "";
-            bi++;
-            ci = 0;
-            typing = setTimeout(step, 380);
-          } else {
-            const ch = b.text[ci - 1];
-            typing = setTimeout(step, /[.,!?\n]/.test(ch) ? 220 : 42);
-          }
-        };
-        typing = setTimeout(step, 500);
-      }
-
-      function showControls() {
-        replayBtn.classList.add("show");
-        ownLink.classList.add("show");
-      }
-      function hideControls() {
-        replayBtn.classList.remove("show");
-        ownLink.classList.remove("show");
-      }
-
-      const engine = AsciiBloom.create(document.getElementById("stage"), {
+      const engine = (window.__engine = AsciiBloom.create(document.getElementById("stage"), {
         bouquet,
-        reserveBottom: () => (blocks.length ? noteEl.getBoundingClientRect().height + 44 : 20),
-        onDone: () => (blocks.length ? typeNote() : showControls()),
-      });
+        fitWidth: bouquet.width > bouquet.height && innerWidth < innerHeight ? 0.7 : 1,
+        reserveBottom: 10,
+        decorate: note ? (P) => Flora.envelope(P, Object.assign({ color: note.env }, anchor)) : null,
+        onDone: () => {
+          if (!note || button) return;
+          engine.setFocus({ x: anchor.x, y: anchor.y, r: anchor.w * 0.8 });
+          button = document.createElement("button");
+          button.id = "envelope";
+          button.type = "button";
+          button.setAttribute("aria-label", "Open your note");
+          button.addEventListener("click", () => Letter.open(note, engine.toScreen(anchor.x, anchor.y)));
+          document.body.append(button);
+          place();
+        },
+      }));
 
-      replayBtn.addEventListener("click", () => {
-        clearTimeout(typing);
-        hideControls();
-        blocks.forEach((b) => {
-          b.typed.textContent = "";
-          b.rest.textContent = b.text;
-          b.caret.className = "";
-        });
-        engine.replay();
+      function place() {
+        if (!button) return;
+        const p = engine.toScreen(anchor.x, anchor.y);
+        const size = Math.max(44, anchor.w * engine.scale * 1.4);
+        Object.assign(button.style, { left: p.x - size / 2 + "px", top: p.y - size / 2 + "px", width: size + "px", height: size + "px" });
+      }
+      let t = 0;
+      addEventListener("resize", () => {
+        clearTimeout(t);
+        t = setTimeout(() => {
+          place();
+          engine.setFocus(button ? { x: anchor.x, y: anchor.y, r: anchor.w * 0.8 } : null);
+        }, 250);
       });
     })();
   </script>
