@@ -3,6 +3,27 @@ const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 
 export const cases = [
   {
+    name: "gallery",
+    url: "gallery.html",
+    waitMs: 2500,
+    lit: false,
+    check: async (page) => {
+      const hrefs = await page.$$eval(".card", (els) => els.map((e) => e.getAttribute("href")));
+      const ids = ["white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"];
+      assert(hrefs.length === 6, `expected 6 cards, got ${hrefs.length}`);
+      assert(JSON.stringify(hrefs) === JSON.stringify(ids.map((i) => "send.html?b=" + i)), "card hrefs: " + hrefs.join(","));
+      await page.evaluate(() => document.querySelector(".card:last-child").scrollIntoView());
+      await new Promise((r) => setTimeout(r, 6000));
+      const r = await page.$eval(".card:last-child canvas", (c) => {
+        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        let lit = 0, n = 0;
+        for (let i = 0; i < d.length; i += 28) { n++; if (d[i] > 40 || d[i + 1] > 40 || d[i + 2] > 40) lit++; }
+        return lit / n;
+      });
+      assert(r > 0.02, `last card canvas lit ${r.toFixed(4)}`);
+    },
+  },
+  {
     name: "landing",
     url: "index.html",
     waitMs: 13000,

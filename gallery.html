@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Choose a bouquet · ascii florist</title>
+  <meta name="theme-color" content="#000000">
+  <link rel="stylesheet" href="css/site.css">
+  <style>
+    main { max-width: 1180px; margin: 0 auto; padding: 18px 16px 64px; }
+    h1 { font: italic 40px/1.1 var(--serif); margin: 18px 0 6px; }
+    .lede { color: var(--dim); margin: 0 0 34px; }
+    .grid { display: grid; grid-template-columns: 1fr; gap: 34px 26px; }
+    @media (min-width: 600px) { .grid { grid-template-columns: 1fr 1fr; } }
+    @media (min-width: 1000px) { .grid { grid-template-columns: 1fr 1fr 1fr; } }
+    .card { display: block; text-decoration: none; padding: 14px 14px 10px; transition: border-color .2s; }
+    .card:hover, .card:focus-visible { border-color: #6b6a62; outline: none; }
+    .card canvas { display: block; width: 100%; aspect-ratio: 4 / 5; background: #000; }
+    .card h2 { font: italic 24px/1.2 var(--serif); margin: 12px 0 2px; }
+    .card p { margin: 0; color: var(--dim); font-size: 12px; }
+    .card .btn { padding: 0; margin-top: 4px; }
+    .card:hover .btn, .card:focus-visible .btn { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <nav class="topbar">
+    <a class="btn" href="index.html">← back</a>
+    <a class="mark" href="index.html">ascii florist</a>
+  </nav>
+  <main>
+    <h1>Choose a bouquet</h1>
+    <p class="lede">Pick one, add a note in an envelope, and send the link.</p>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <script src="js/ascii-engine.js"></script>
+  <script src="js/flora.js"></script>
+  <script src="js/bouquets/white-lilies.js"></script>
+  <script src="js/bouquets/garden-mix.js"></script>
+  <script src="js/bouquets/pink-lily.js"></script>
+  <script src="js/bouquets/red-roses.js"></script>
+  <script src="js/bouquets/spider-lily.js"></script>
+  <script src="js/bouquets/tulips.js"></script>
+  <script src="js/catalog.js"></script>
+  <script>
+    (function () {
+      const grid = document.getElementById("grid");
+      const engines = new Map();
+
+      for (const id of Catalog.ORDER) {
+        const b = Catalog.get(id);
+        const card = document.createElement("a");
+        card.className = "card ascii-box";
+        card.href = "send.html?b=" + id;
+        card.dataset.id = id;
+        card.innerHTML = '<canvas aria-hidden="true"></canvas><h2></h2><p></p><span class="btn">choose</span>';
+        card.querySelector("h2").textContent = b.name;
+        card.querySelector("p").textContent = b.blurb;
+        grid.append(card);
+      }
+
+      // Only animate the cards that are on screen.
+      const io = new IntersectionObserver((entries) => {
+        for (const e of entries) {
+          const id = e.target.dataset.id;
+          if (e.isIntersecting && !engines.has(id)) {
+            const b = Catalog.get(id);
+            engines.set(id, AsciiBloom.create(e.target.querySelector("canvas"), {
+              bouquet: b, speed: 0.6, glow: 0.8, stars: false, padding: 6,
+              fitWidth: b.width > b.height ? 0.7 : 1,
+            }));
+          } else if (!e.isIntersecting && engines.has(id)) {
+            engines.get(id).destroy();
+            engines.delete(id);
+          }
+        }
+      }, { rootMargin: "120px" });
+      grid.querySelectorAll(".card").forEach((c) => io.observe(c));
+    })();
+  </script>
+</body>
+</html>
