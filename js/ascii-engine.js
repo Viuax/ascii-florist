@@ -83,7 +83,10 @@
         startDelay: 0.5,
         cellSize: null,
         fitWidth: 1, // <1 lets the bouquet's outer leaf tips run off narrow screens
-        glow: 1.3, // soft light bloom behind the characters (0 = off)
+        glow: 1.3,
+        scatter: false,
+        interactive: false,
+        repelRadius: 95, // soft light bloom behind the characters (0 = off)
         onDone: null,
       },
       options
@@ -99,7 +102,7 @@
     });
 
     const TOTAL = (bouquet.duration || 7.5) * o.speed;
-    const RISE = 1.0 * Math.sqrt(o.speed);
+    const RISE = o.scatter ? 1.9 : 1.0 * Math.sqrt(o.speed);
     const JITTER = 0.4 * o.speed;
     const TW_LIFE = 0.8;
 
@@ -107,9 +110,21 @@
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let W = 0, H = 0, dpr = 1, cellW = 6, cellH = 10, cols = 0, rows = 0, gx = 0, gy = 0;
-    let cells = [], stars = [], active = [], twinkles = [];
+    let cells = [], stars = [], active = [], twinkles = [], grid = [], disturbed = [];
+    const pointer = { x: 0, y: 0, active: false };
     let ptr = 0, t0 = performance.now(), lastT = 0, done = false, raf = 0, endT = 0;
     let destroyed = false, notified = false;
+    let fit = { s: 1, ox: 0, oy: 0 }, focus = null, focusCells = [];
+    const toScreen = (x, y) => ({ x: fit.ox + x * fit.s, y: fit.oy + y * fit.s });
+    function computeFocus() {
+      focusCells = [];
+      if (!focus) return;
+      const p = toScreen(focus.x, focus.y), r = focus.r * fit.s;
+      for (const c of cells) {
+        const dx = c.x + cellW / 2 - p.x, dy = c.y + cellH / 2 - p.y;
+        if (dx * dx + dy * dy < r * r) focusCells.push(c);
+      }
+    }
 
     function setupCanvas() {
       const rect = canvas.getBoundingClientRect();
@@ -147,6 +162,7 @@
       const ox = (W - bouquet.width * s) / 2;
       const oy = o.padding + (availH - bouquet.height * s) / 2;
 
+      fit = { s, ox, oy };
       const scene = bouquet.build(mulberry32(bouquet.seed || 1));
       const passes = {};
       for (const mode of ["color", "time"]) {
@@ -155,7 +171,9 @@
         c.height = ch;
         const x = c.getContext("2d", { willReadFrequently: true });
         x.setTransform(s, 0, 0, s, ox, oy);
-        bouquet.draw(makePainter(x, mode), scene);
+        const P = makePainter(x, mode);
+        bouquet.draw(P, scene);
+        if (o.decorate) o.decorate(P);
         passes[mode] = x.getImageData(0, 0, cw, ch).data;
       }
       const cd = passes.color, td = passes.time;
@@ -209,13 +227,18 @@
             rgb,
             col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`,
             hi: `rgb(${rgb.map((v) => Math.min(255, v + 70)).join(",")})`,
-            reveal: o.startDelay + t * TOTAL + rnd() * JITTER,
+            reveal: o.scatter ? o.startDelay + (t * 0.5 + rnd() * 0.5) * TOTAL : o.startDelay + t * TOTAL + rnd() * JITTER,
+            sx: rnd() * W, sy: rnd() * H, ph: rnd() * 6.28, wch: RAMP[Math.floor(rnd() * RAMP.length)],
+            gi: r * cols + c, ox: 0, oy: 0, dist: false,
             tw: 0,
           });
         }
       }
+      grid = new Array(rows * cols);
+      for (const c of cells) grid[c.gi] = c;
       cells.sort((a, b) => a.reveal - b.reveal);
       endT = cells.length ? cells[cells.length - 1].reveal + RISE : 0;
+      computeFocus();
     }
 
     function drawLayer(c) {
@@ -270,6 +293,16 @@
       }
       ctx.globalAlpha = 1;
 
+      if (o.scatter && ptr < cells.length) {
+        ctx.fillStyle = "#9a998f";
+        ctx.globalAlpha = 0.5 * Math.min(1, t / 0.8);
+        for (let i = ptr; i < cells.length; i++) {
+          const c = cells[i];
+          ctx.fillText(c.wch, c.sx + Math.sin(t * 0.8 + c.ph) * 6, c.sy + Math.cos(t * 0.6 + c.ph) * 6);
+        }
+        ctx.globalAlpha = 1;
+      }
+
       if (o.glow > 0) {
         let src = layer;
         for (const g of glowSteps) {
@@ -301,7 +334,11 @@
         } else c.g = c.ch;
         ctx.globalAlpha = Math.min(1, p * 1.8);
         ctx.fillStyle = p < 0.55 ? c.hi : c.col;
-        ctx.fillText(c.g, c.x, c.y + (1 - e) * rise);
+        if (o.scatter) {
+          const q = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          ctx.globalAlpha = 0.5 + 0.5 * Math.min(1, p * 1.5);
+          ctx.fillText(c.g, c.sx + (c.x - c.sx) * q, c.sy + (c.y - c.sy) * q);
+        } else ctx.fillText(c.g, c.x, c.y + (1 - e) * rise);
       }
       ctx.globalAlpha = 1;
 
@@ -311,13 +348,30 @@
         if (o.onDone) o.onDone();
       }
 
+      if (o.interactive && done) repel(t);
+
       // gentle shimmer once the bouquet is complete
       if (done && o.twinkle && cells.length) {
+        const spawn = (pool, rate) => {
+          let n = pool.length * rate * dt;
+          while (n > 0) {
+            if (Math.random() < n) {
+              const c = pool[Math.floor(Math.random() * pool.length)];
+              if (!c.tw && !c.dist && c.idx > 4) {
+                c.tw = t;
+                clearLayerCell(c);
+                twinkles.push(c);
+              }
+            }
+            n -= 1;
+          }
+        };
+        if (focusCells.length) spawn(focusCells, 0.012 * 8);
         let n = cells.length * 0.012 * dt;
         while (n > 0) {
           if (Math.random() < n) {
             const c = cells[Math.floor(Math.random() * cells.length)];
-            if (!c.tw && c.idx > 4) {
+            if (!c.tw && !c.dist && c.idx > 4) {
               c.tw = t;
               clearLayerCell(c);
               twinkles.push(c);
@@ -327,6 +381,12 @@
         }
         for (let i = twinkles.length - 1; i >= 0; i--) {
           const c = twinkles[i];
+          if (!c.tw || c.dist) {
+            c.tw = 0;
+            twinkles[i] = twinkles[twinkles.length - 1];
+            twinkles.pop();
+            continue;
+          }
           const p = (t - c.tw) / TW_LIFE;
           if (p >= 1) {
             c.tw = 0;
@@ -345,7 +405,78 @@
       }
     }
 
+    function repel(t) {
+      const R = o.repelRadius;
+      if (pointer.active) {
+        const c0 = Math.max(0, Math.floor((pointer.x - gx - R) / cellW));
+        const c1 = Math.min(cols - 1, Math.floor((pointer.x - gx + R) / cellW));
+        const r0 = Math.max(0, Math.floor((pointer.y - gy - R) / cellH));
+        const r1 = Math.min(rows - 1, Math.floor((pointer.y - gy + R) / cellH));
+        for (let r = r0; r <= r1; r++) {
+          for (let c = c0; c <= c1; c++) {
+            const cell = grid[r * cols + c];
+            if (!cell || cell.dist) continue;
+            const dx = cell.x + cellW / 2 - pointer.x, dy = cell.y + cellH / 2 - pointer.y;
+            if (dx * dx + dy * dy < R * R) {
+              cell.dist = true;
+              cell.tw = 0;
+              cell.ox = cell.oy = 0;
+              clearLayerCell(cell);
+              disturbed.push(cell);
+            }
+          }
+        }
+      }
+      for (let i = disturbed.length - 1; i >= 0; i--) {
+        const c = disturbed[i];
+        const dx = c.x + cellW / 2 - pointer.x, dy = c.y + cellH / 2 - pointer.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const inside = pointer.active && d < R;
+        let tx = 0, ty = 0;
+        if (inside) {
+          const f = 1 - d / R;
+          const push = (f * R * 0.75 + f * f * R * 0.5) * (0.55 + (c.ph / 6.28) * 0.9) + f * 10;
+          const a = Math.atan2(dy, dx) + (c.ph - 3.14) * 0.22;
+          tx = Math.cos(a) * push;
+          ty = Math.sin(a) * push;
+        }
+        const k = inside ? 0.22 : 0.07;
+        c.ox += (tx - c.ox) * k;
+        c.oy += (ty - c.oy) * k;
+        const m = Math.hypot(c.ox, c.oy);
+        if (!inside && m < 0.4) {
+          c.dist = false;
+          clearLayerCell(c);
+          drawLayer(c);
+          disturbed[i] = disturbed[disturbed.length - 1];
+          disturbed.pop();
+          continue;
+        }
+        if (m > 5 && (!c.g3 || Math.random() < 0.15)) c.g3 = RAMP[Math.floor(Math.random() * RAMP.length)];
+        ctx.fillStyle = m > 10 ? c.hi : c.col;
+        ctx.globalAlpha = Math.max(0.45, 1 - m / (R * 1.6));
+        ctx.fillText(m > 5 ? c.g3 : c.ch, c.x + c.ox, c.y + c.oy);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    if (o.interactive) {
+      const setP = (x, y) => {
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = x - rect.left;
+        pointer.y = y - rect.top;
+        pointer.active = true;
+      };
+      window.addEventListener("pointermove", (e) => setP(e.clientX, e.clientY), { passive: true });
+      window.addEventListener("pointerdown", (e) => setP(e.clientX, e.clientY), { passive: true });
+      window.addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") pointer.active = false; });
+      document.addEventListener("pointerleave", () => (pointer.active = false));
+      window.addEventListener("blur", () => (pointer.active = false));
+    }
+
     function start(atT) {
+      for (const c of disturbed) c.dist = false;
+      disturbed = [];
       t0 = performance.now() - atT * 1000;
       lastT = atT;
       syncTo(atT);
@@ -390,6 +521,14 @@
       },
       get done() {
         return done;
+      },
+      get scale() {
+        return fit.s;
+      },
+      toScreen,
+      setFocus(f) {
+        focus = f;
+        computeFocus();
       },
       destroy() {
         destroyed = true;
