@@ -6,6 +6,7 @@ export const cases = [
   { name: "bloom-garden-mix", url: "bloom.html?b=garden-mix", waitMs: 11000 },
   { name: "bloom-pink-lily", url: "bloom.html?b=pink-lily", waitMs: 11000 },
   { name: "bloom-red-roses", url: "bloom.html?b=red-roses", waitMs: 11000 },
+  { name: "bloom-spider-lily", url: "bloom.html?b=spider-lily", waitMs: 11000 },
   {
     name: "bloom-decorate",
     url: "tests/visual/fixtures/decorate.html",

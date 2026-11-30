@@ -39,7 +39,7 @@ test("catalog_fallback", () => {
   assert.equal(globalThis.Catalog.get("pink-lily").id, "pink-lily");
 });
 
-for (const id of ["red-roses"]) {
+for (const id of ["red-roses", "spider-lily"]) {
   test(`registered_${id}`, () => assert.ok(globalThis.BOUQUETS[id], id + " not registered"));
 }
 test("flora_rose_wrap", () => {
@@ -47,3 +47,5 @@ test("flora_rose_wrap", () => {
   assert.equal(typeof globalThis.Flora.wrap, "function");
   assert.equal(typeof globalThis.Flora.eucalyptus, "function");
 });
+
+test("flora_spider_style", () => assert.ok(globalThis.Flora.STYLES.spiderLily));

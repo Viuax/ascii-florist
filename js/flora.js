@@ -170,6 +170,15 @@
       outline: 0.7,
       stamen: { r: 0.36, z: 0.42, fil: rgb(236, 214, 214), anther: rgb(120, 60, 60), aw: 0.06, ah: 0.03 },
     },
+    spiderLily: {
+      outerW: 0.11, innerW: 0.11, innerL: 0.96, cup: 0.35, curl: 0.95, shapeP: 0.7, throatR: 0.07,
+      light: [0.68, 0.32],
+      throat: [rgb(160, 16, 30), rgb(220, 34, 46)],
+      front: (br) => [[0, rgb(172, 14, 30, br)], [0.35, rgb(236, 42, 54, br)], [0.8, rgb(252, 84, 82, br)], [1, rgb(255, 122, 110, br)]],
+      back: (br) => [[0, rgb(110, 8, 20, br)], [0.5, rgb(170, 22, 34, br)], [1, rgb(200, 44, 50, br)]],
+      outline: 0.5, outlineW: 0.02,
+      stamen: { r: 1.1, z: 0.8, fil: rgb(226, 44, 52), anther: rgb(240, 196, 120), aw: 0.035, ah: 0.018 },
+    },
   };
 
   // Random per-flower variation for bloom().
