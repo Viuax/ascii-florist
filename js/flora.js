@@ -442,5 +442,173 @@
     ctx.restore();
   }
 
-  root.Flora = { rgb, lin, path, line, LIGHT, leaf, bud, STYLES, bloomParts, bloom, mumPetals, mum, ribbon };
+  // ---------- rose ----------
+  // r: {x, y, R, tilt, rot, t, col?: {deep, mid, lip} rgb arrays, petals: [{ring, a, span, w}]}
+  const ROSE_RINGS = [0.2, 0.34, 0.5, 0.67, 0.84, 1.0];
+  function rosePetals(rng) {
+    const out = [];
+    ROSE_RINGS.forEach((ring, i) => {
+      const n = [3, 4, 4, 5, 5, 6][i];
+      const off = rng() * Math.PI * 2;
+      for (let k = 0; k < n; k++) {
+        out.push({ ring, a: off + (k / n) * Math.PI * 2 + (rng() - 0.5) * 0.4, span: ((Math.PI * 2) / n) * (1.25 + rng() * 0.25), w: rng() });
+      }
+    });
+    return out;
+  }
+  const ROSE_RED = { deep: [64, 0, 10], mid: [176, 18, 36], lip: [250, 92, 102] };
+  function rose(P, r) {
+    const ctx = P.ctx;
+    const col = r.col || ROSE_RED;
+    const ct = Math.cos(r.tilt), sn = Math.sin(r.tilt);
+    const cr = Math.cos(r.rot), sr = Math.sin(r.rot);
+    const T = (x, y, z) => {
+      const y1 = y * ct + z * sn;
+      const X = x * cr - y1 * sr, Y = x * sr + y1 * cr;
+      return { x: r.x + X, y: r.y - Y };
+    };
+    const lightA = Math.atan2(LIGHT[1], LIGHT[0]);
+    // dark halo so neighbouring roses read as separate heads
+    const halo = [];
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      halo.push(T(Math.cos(a) * r.R * 1.1, Math.sin(a) * r.R * 1.1, r.R * 0.04));
+    }
+    path(ctx, halo);
+    P.fill(rgb(18, 0, 4), r.t);
+    const petals = r.petals.slice().sort((a, b) => b.ring - a.ring); // outer first
+    for (const p of petals) {
+      const ro = p.ring * r.R, ri = ro * 0.55;
+      const zo = r.R * 0.42 * (1 - p.ring) + r.R * 0.05, zi = zo + r.R * 0.12;
+      const N = 12, pts = [];
+      for (let i = 0; i <= N; i++) {
+        const a = p.a - p.span / 2 + (p.span * i) / N;
+        const wob = 1 + 0.05 * Math.sin(i * 1.7 + p.w * 6);
+        pts.push(T(Math.cos(a) * ro * wob, Math.sin(a) * ro * wob, zo));
+      }
+      for (let i = N; i >= 0; i--) {
+        const a = p.a - p.span * 0.4 + (p.span * 0.8 * i) / N;
+        pts.push(T(Math.cos(a) * ri, Math.sin(a) * ri, zi));
+      }
+      const br = (0.72 + 0.28 * Math.cos(p.a - lightA)) * (0.75 + 0.25 * p.ring);
+      const c0 = T(0, 0, zi), c1 = T(Math.cos(p.a) * ro, Math.sin(p.a) * ro, zo);
+      path(ctx, pts);
+      P.fill(
+        lin(c0.x, c0.y, c1.x, c1.y, [
+          [0, rgb(col.deep[0], col.deep[1], col.deep[2], br)],
+          [0.55, rgb(col.mid[0], col.mid[1], col.mid[2], br)],
+          [1, rgb(col.lip[0], col.lip[1], col.lip[2], br)],
+        ]),
+        [c0.x, c0.y, r.t + (1 - p.ring) * 0.05, c1.x, c1.y, r.t + 0.1 + p.ring * 0.08]
+      );
+      P.detail(() => {
+        const lip = pts.slice(0, N + 1);
+        line(ctx, lip);
+        ctx.strokeStyle = `rgba(${col.lip[0] + 20},${col.lip[1] + 60},${col.lip[2] + 60},0.55)`;
+        ctx.lineWidth = r.R * 0.035;
+        ctx.stroke();
+        path(ctx, pts);
+        ctx.strokeStyle = "rgba(0,0,0,0.6)";
+        ctx.lineWidth = Math.max(1.2, r.R * 0.022);
+        ctx.stroke();
+      });
+    }
+    // tight spiral at the heart
+    const c = T(0, 0, r.R * 0.55);
+    ctx.beginPath();
+    ctx.ellipse(c.x, c.y, r.R * 0.14, r.R * 0.14 * Math.max(0.5, ct), r.rot, 0, Math.PI * 2);
+    P.fill(rgb(col.deep[0], col.deep[1], col.deep[2]), r.t);
+    P.detail(() => {
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const a = i * 0.45, rr = r.R * 0.13 * (i / 40);
+        const q = T(Math.cos(a) * rr, Math.sin(a) * rr, r.R * 0.55);
+        if (i) ctx.lineTo(q.x, q.y);
+        else ctx.moveTo(q.x, q.y);
+      }
+      ctx.strokeStyle = `rgba(${col.lip[0]},${col.lip[1]},${col.lip[2]},0.7)`;
+      ctx.lineWidth = r.R * 0.03;
+      ctx.stroke();
+    });
+  }
+
+  // ---------- eucalyptus sprig (round silver-green leaves on a thin stem) ----------
+  // e: {x, y, ang, L, t, leaves: [{u, side, r, shade}]}
+  function eucalyptusLeaves(rng, n) {
+    return Array.from({ length: n }, (_, i) => ({ u: 0.15 + (0.85 * i) / n, side: i % 2 ? 1 : -1, r: 0.6 + rng() * 0.4, shade: 0.75 + rng() * 0.35 }));
+  }
+  function eucalyptus(P, e) {
+    const ctx = P.ctx;
+    const dx = Math.cos(e.ang), dy = Math.sin(e.ang);
+    const end = { x: e.x + dx * e.L, y: e.y + dy * e.L };
+    ctx.beginPath();
+    ctx.moveTo(e.x, e.y);
+    ctx.lineTo(end.x, end.y);
+    P.stroke(rgb(120, 110, 90), [e.x, e.y, e.t, end.x, end.y, e.t + 0.06], 4);
+    for (const l of e.leaves) {
+      const s = e.L * l.u;
+      const rr = e.L * 0.11 * l.r * (1.15 - l.u * 0.4);
+      const cx = e.x + dx * s - dy * l.side * rr * 0.9, cy = e.y + dy * s + dx * l.side * rr * 0.9;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rr, rr * 0.92, e.ang, 0, Math.PI * 2);
+      P.fill(
+        lin(cx - rr, cy - rr, cx + rr, cy + rr, [[0, rgb(170, 196, 178, l.shade)], [1, rgb(104, 136, 120, l.shade)]]),
+        e.t + 0.04 + l.u * 0.06
+      );
+      P.detail(() => {
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rr, rr * 0.92, e.ang, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(0,0,0,0.5)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+    }
+  }
+
+  // ---------- paper wrap (cone): draw part "back" before flowers, "front" after ----------
+  // w: {x, y (top centre), w (top width), h, color: [r,g,b], t, part}
+  function wrap(P, o) {
+    const ctx = P.ctx;
+    const c = o.color || [196, 160, 112];
+    const bw = o.w * 0.28;
+    const t = o.t == null ? 0.06 : o.t;
+    if (o.part === "back") {
+      path(ctx, [
+        { x: o.x - o.w / 2, y: o.y }, { x: o.x, y: o.y - o.h * 0.08 }, { x: o.x + o.w / 2, y: o.y },
+        { x: o.x + bw / 2, y: o.y + o.h }, { x: o.x - bw / 2, y: o.y + o.h },
+      ]);
+      P.fill(lin(o.x - o.w / 2, 0, o.x + o.w / 2, 0, [[0, rgb(c[0], c[1], c[2], 0.5)], [0.5, rgb(c[0], c[1], c[2], 0.72)], [1, rgb(c[0], c[1], c[2], 0.45)]]), t);
+      return;
+    }
+    const top = o.y + o.h * 0.14;
+    const pts = [
+      { x: o.x - o.w * 0.48, y: top }, { x: o.x - o.w * 0.1, y: top + o.h * 0.1 }, { x: o.x, y: top + o.h * 0.2 },
+      { x: o.x + o.w * 0.12, y: top + o.h * 0.08 }, { x: o.x + o.w * 0.48, y: top - o.h * 0.02 },
+      { x: o.x + bw / 2, y: o.y + o.h }, { x: o.x - bw / 2, y: o.y + o.h },
+    ];
+    path(ctx, pts);
+    P.fill(
+      lin(o.x - o.w / 2, 0, o.x + o.w / 2, 0, [[0, rgb(c[0], c[1], c[2], 0.7)], [0.35, rgb(c[0], c[1], c[2], 1.05)], [0.7, rgb(c[0], c[1], c[2], 0.92)], [1, rgb(c[0], c[1], c[2], 0.62)]]),
+      t
+    );
+    P.detail(() => {
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.lineWidth = 3;
+      for (const f of [-0.25, 0.05, 0.3]) {
+        ctx.beginPath();
+        ctx.moveTo(o.x + o.w * f, top + o.h * 0.1);
+        ctx.lineTo(o.x + bw * f * 0.6, o.y + o.h);
+        ctx.stroke();
+      }
+      path(ctx, pts);
+      ctx.strokeStyle = "rgba(0,0,0,0.6)";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    });
+  }
+
+  root.Flora = {
+    rgb, lin, path, line, LIGHT, leaf, bud, STYLES, bloomParts, bloom, mumPetals, mum, ribbon,
+    rosePetals, rose, eucalyptusLeaves, eucalyptus, wrap,
+  };
 })(typeof window !== "undefined" ? window : globalThis);

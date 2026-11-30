@@ -38,3 +38,12 @@ test("catalog_fallback", () => {
   assert.equal(globalThis.Catalog.get("garden-mix").id, "garden-mix");
   assert.equal(globalThis.Catalog.get("pink-lily").id, "pink-lily");
 });
+
+for (const id of ["red-roses"]) {
+  test(`registered_${id}`, () => assert.ok(globalThis.BOUQUETS[id], id + " not registered"));
+}
+test("flora_rose_wrap", () => {
+  assert.equal(typeof globalThis.Flora.rose, "function");
+  assert.equal(typeof globalThis.Flora.wrap, "function");
+  assert.equal(typeof globalThis.Flora.eucalyptus, "function");
+});
