@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { loadAll, mulberry32 } from "./load.mjs";
+
+loadAll();
+const ids = Object.keys(globalThis.BOUQUETS);
+
+test("flora_loaded", () => {
+  for (const fn of ["rgb", "lin", "path", "line", "leaf", "bud", "bloom", "bloomParts", "mum", "ribbon"]) {
+    assert.equal(typeof globalThis.Flora?.[fn], "function", fn);
+  }
+  for (const s of ["lilyWhite", "lilyPink", "lilyPinkDeep", "alstroWhite", "alstroPink"]) assert.ok(globalThis.Flora.STYLES[s], s);
+});
+
+for (const id of ids) {
+  test(`contract_${id}`, () => {
+    const b = globalThis.BOUQUETS[id];
+    assert.equal(b.id, id);
+    assert.equal(typeof b.name, "string");
+    assert.equal(typeof b.blurb, "string");
+    assert.ok(b.width > 0 && b.height > 0);
+    assert.equal(typeof b.build, "function");
+    assert.equal(typeof b.draw, "function");
+    const a = b.envelopeAnchor;
+    assert.ok(a && a.x >= 0 && a.x <= b.width && a.y >= 0 && a.y <= b.height && a.w > 0, "envelopeAnchor");
+  });
+  test(`deterministic_${id}`, () => {
+    const b = globalThis.BOUQUETS[id];
+    assert.equal(JSON.stringify(b.build(mulberry32(b.seed))), JSON.stringify(b.build(mulberry32(b.seed))));
+  });
+}
