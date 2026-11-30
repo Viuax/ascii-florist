@@ -1,0 +1,11 @@
+{
+  "name": "ascii-florist",
+  "private": true,
+  "scripts": {
+    "test": "node --test \"tests/unit/**/*.test.mjs\"",
+    "smoke": "node tests/visual/smoke.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^23.11.1"
+  }
+}
