@@ -54,3 +54,5 @@ test("flora_tulip_twine", () => {
   assert.equal(typeof globalThis.Flora.tulip, "function");
   assert.equal(typeof globalThis.Flora.twine, "function");
 });
+
+test("flora_envelope", () => assert.equal(typeof globalThis.Flora.envelope, "function"));

@@ -690,8 +690,52 @@
     }
   }
 
+  // ---------- envelope tucked into the bouquet ----------
+  const ENVELOPE_RGB = { cream: [236, 224, 196], pink: [240, 170, 190], sage: [170, 190, 150] };
+  // o: {x, y (centre), w, color: "cream"|"pink"|"sage", t = 0.95}
+  function envelope(P, o) {
+    const ctx = P.ctx;
+    const c = ENVELOPE_RGB[o.color] || ENVELOPE_RGB.cream;
+    const t = o.t == null ? 0.95 : o.t;
+    const w = o.w, h = w / 1.45;
+    ctx.save();
+    ctx.translate(o.x, o.y);
+    ctx.rotate(-0.12);
+    ctx.beginPath();
+    ctx.rect(-w / 2, -h / 2, w, h);
+    P.fill(lin(-w / 2, -h / 2, w / 2, h / 2, [[0, rgb(c[0], c[1], c[2], 1.05)], [1, rgb(c[0], c[1], c[2], 0.82)]]), t);
+    P.detail(() => {
+      ctx.strokeStyle = "rgba(0,0,0,0.55)";
+      ctx.lineWidth = Math.max(2, w * 0.03);
+      ctx.beginPath();
+      ctx.rect(-w / 2, -h / 2, w, h);
+      ctx.stroke();
+      // flap
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, -h / 2);
+      ctx.lineTo(0, h * 0.08);
+      ctx.lineTo(w / 2, -h / 2);
+      ctx.stroke();
+      // bottom folds
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(-w / 2, h / 2);
+      ctx.lineTo(-w * 0.08, -h * 0.02);
+      ctx.moveTo(w / 2, h / 2);
+      ctx.lineTo(w * 0.08, -h * 0.02);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      // seal
+      ctx.beginPath();
+      ctx.arc(0, h * 0.08, w * 0.08, 0, Math.PI * 2);
+      ctx.fillStyle = "rgb(120,24,40)";
+      ctx.fill();
+    });
+    ctx.restore();
+  }
+
   root.Flora = {
     rgb, lin, path, line, LIGHT, leaf, bud, STYLES, bloomParts, bloom, mumPetals, mum, ribbon,
-    rosePetals, rose, eucalyptusLeaves, eucalyptus, wrap, tulip, twine,
+    rosePetals, rose, eucalyptusLeaves, eucalyptus, wrap, tulip, twine, ENVELOPE_RGB, envelope,
   };
 })(typeof window !== "undefined" ? window : globalThis);

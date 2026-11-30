@@ -3,6 +3,22 @@ const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 
 export const cases = [
   {
+    name: "send",
+    url: "send.html?b=tulips",
+    waitMs: 2500,
+    check: async (page) => {
+      await page.type("#m", "a".repeat(200), { delay: 0 });
+      const count = await page.$eval("#mcount", (e) => e.textContent.trim());
+      const len = await page.$eval("#m", (e) => e.value.length);
+      assert(count === "150 / 150", "counter shows " + count);
+      assert(len === 150, "textarea holds " + len);
+      await page.click('[data-env="pink"]');
+      await page.click("#make");
+      const note = await page.evaluate(() => FlowerShare.readNote(new URL(document.querySelector("#url").textContent).hash.slice(1)));
+      assert(JSON.stringify(note) === JSON.stringify({ to: "", m: "a".repeat(150), from: "", env: "pink" }), "note " + JSON.stringify(note));
+    },
+  },
+  {
     name: "gallery",
     url: "gallery.html",
     waitMs: 2500,
