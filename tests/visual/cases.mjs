@@ -3,6 +3,8 @@ const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 
 export const cases = [
   { name: "bloom-white-lilies", url: "bloom.html?b=white-lilies", waitMs: 11000 },
+  { name: "bloom-garden-mix", url: "bloom.html?b=garden-mix", waitMs: 11000 },
+  { name: "bloom-pink-lily", url: "bloom.html?b=pink-lily", waitMs: 11000 },
   {
     name: "bloom-decorate",
     url: "tests/visual/fixtures/decorate.html",

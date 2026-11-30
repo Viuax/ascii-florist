@@ -29,3 +29,12 @@ for (const id of ids) {
     assert.equal(JSON.stringify(b.build(mulberry32(b.seed))), JSON.stringify(b.build(mulberry32(b.seed))));
   });
 }
+
+test("catalog_order", () => {
+  assert.deepEqual(globalThis.Catalog?.ORDER, ["white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"]);
+});
+test("catalog_fallback", () => {
+  assert.equal(globalThis.Catalog.get("nope").id, "white-lilies");
+  assert.equal(globalThis.Catalog.get("garden-mix").id, "garden-mix");
+  assert.equal(globalThis.Catalog.get("pink-lily").id, "pink-lily");
+});
