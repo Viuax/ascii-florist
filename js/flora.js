@@ -616,8 +616,82 @@
     });
   }
 
+  // ---------- tulip: 3 back + 3 front cupped petals ----------
+  // o: {x, y (base of the cup), R, ang (0 = straight up), color: [r,g,b], t}
+  function tulip(P, o) {
+    const ctx = P.ctx;
+    const ux = Math.sin(o.ang), uy = -Math.cos(o.ang); // up
+    const rx = -uy, ry = ux; // right
+    const S = (x, v) => ({ x: o.x + rx * x + ux * v, y: o.y + ry * x + uy * v });
+    const R = o.R, h = R * 1.25, c = o.color;
+    const petal = (cx, w, hh, lean, br, tt) => {
+      const b0 = S(cx * 0.35, 0), tip = S(cx + lean, hh);
+      const l = S(cx - w * 1.15, hh * 0.38), r = S(cx + w * 1.15, hh * 0.38);
+      ctx.beginPath();
+      ctx.moveTo(b0.x, b0.y);
+      ctx.quadraticCurveTo(l.x, l.y, tip.x, tip.y);
+      ctx.quadraticCurveTo(r.x, r.y, b0.x, b0.y);
+      ctx.closePath();
+      P.fill(
+        lin(b0.x, b0.y, tip.x, tip.y, [
+          [0, rgb(c[0] * 0.55 + 40, c[1] * 0.55 + 50, c[2] * 0.4 + 20, br)],
+          [0.35, rgb(c[0], c[1], c[2], br * 0.92)],
+          [1, rgb(c[0] + 20, c[1] + 20, c[2] + 20, br)],
+        ]),
+        [b0.x, b0.y, tt, tip.x, tip.y, tt + 0.1]
+      );
+      P.detail(() => {
+        const m0 = S(cx * 0.5, hh * 0.15), m1 = S(cx + lean * 0.8, hh * 0.85);
+        ctx.beginPath();
+        ctx.moveTo(m0.x, m0.y);
+        ctx.lineTo(m1.x, m1.y);
+        ctx.strokeStyle = `rgba(255,255,255,${0.18 * br})`;
+        ctx.lineWidth = R * 0.05;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(b0.x, b0.y);
+        ctx.quadraticCurveTo(l.x, l.y, tip.x, tip.y);
+        ctx.quadraticCurveTo(r.x, r.y, b0.x, b0.y);
+        ctx.strokeStyle = "rgba(0,0,0,0.6)";
+        ctx.lineWidth = Math.max(1.5, R * 0.03);
+        ctx.stroke();
+      });
+    };
+    petal(-R * 0.3, R * 0.3, h * 0.98, -R * 0.08, 0.68, o.t);
+    petal(R * 0.3, R * 0.3, h * 0.98, R * 0.08, 0.68, o.t);
+    petal(0, R * 0.32, h * 1.04, 0, 0.62, o.t);
+    petal(-R * 0.36, R * 0.3, h * 0.9, -R * 0.12, 0.88, o.t + 0.04);
+    petal(R * 0.36, R * 0.3, h * 0.9, R * 0.12, 0.88, o.t + 0.04);
+    petal(0, R * 0.36, h, 0, 1.0, o.t + 0.06);
+  }
+
+  // ---------- twine tie around stems ----------
+  // o: {x, y, w, t}
+  function twine(P, o) {
+    const ctx = P.ctx;
+    const t = o.t == null ? 0.1 : o.t;
+    for (let i = 0; i < 4; i++) {
+      const y = o.y - 12 + i * 8;
+      ctx.beginPath();
+      ctx.moveTo(o.x - o.w / 2, y);
+      ctx.quadraticCurveTo(o.x, y + 8, o.x + o.w / 2, y);
+      P.stroke(rgb(176, 136, 84, 0.85 + i * 0.05), t, 5);
+    }
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y);
+      ctx.bezierCurveTo(o.x + s * 30, o.y - 40, o.x + s * 70, o.y - 20, o.x + s * 50, o.y + 6);
+      ctx.bezierCurveTo(o.x + s * 36, o.y + 18, o.x + s * 14, o.y + 8, o.x, o.y);
+      P.stroke(rgb(190, 150, 96), t, 4);
+      ctx.beginPath();
+      ctx.moveTo(o.x, o.y + 4);
+      ctx.quadraticCurveTo(o.x + s * 20, o.y + 50, o.x + s * 34, o.y + 90);
+      P.stroke(rgb(176, 136, 84), t, 4);
+    }
+  }
+
   root.Flora = {
     rgb, lin, path, line, LIGHT, leaf, bud, STYLES, bloomParts, bloom, mumPetals, mum, ribbon,
-    rosePetals, rose, eucalyptusLeaves, eucalyptus, wrap,
+    rosePetals, rose, eucalyptusLeaves, eucalyptus, wrap, tulip, twine,
   };
 })(typeof window !== "undefined" ? window : globalThis);
