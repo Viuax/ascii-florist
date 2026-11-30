@@ -1,0 +1,74 @@
+/* ascii florist: shared tokens and ASCII UI components */
+:root {
+  --bg: #000;
+  --ink: #f1efe7;
+  --dim: #9b9a90;
+  --line: #2a2a26;
+  --accent: #f3a3c4;
+  --mono: Menlo, "SF Mono", Monaco, Consolas, "DejaVu Sans Mono", "Courier New", monospace;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); -webkit-font-smoothing: antialiased; }
+body { font: 13px/1.6 var(--mono); }
+a { color: inherit; }
+
+.label {
+  font: 11px var(--mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.serif { font-family: var(--serif); font-style: italic; font-weight: normal; }
+
+/* [ button ] */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 6px;
+  background: none;
+  border: 0;
+  color: var(--ink);
+  font: 13px var(--mono);
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.btn::before { content: "[\00a0"; color: var(--dim); }
+.btn::after { content: "\00a0]"; color: var(--dim); }
+.btn:hover, .btn:focus-visible { color: var(--accent); outline: none; }
+.btn:hover::before, .btn:hover::after, .btn:focus-visible::before, .btn:focus-visible::after { color: var(--accent); }
+.btn[aria-pressed="true"] { color: var(--accent); }
+.btn[disabled] { color: #555; cursor: default; }
+
+/* ┌─┐ box: thin border with box-drawing corners */
+.ascii-box { position: relative; border: 1px solid #3a3a34; }
+.ascii-box::before, .ascii-box::after {
+  position: absolute;
+  left: -0.32em;
+  right: -0.32em;
+  font: 14px/1 var(--mono);
+  color: #8a897f;
+  text-align: justify;
+  text-align-last: justify;
+  pointer-events: none;
+}
+.ascii-box::before { content: "┌ ┐"; top: -0.55em; }
+.ascii-box::after { content: "└ ┘"; bottom: -0.5em; }
+
+/* fade-in helpers */
+.fade { opacity: 0; transition: opacity 1.4s ease, transform 1.4s ease; pointer-events: none; }
+.fade.show { opacity: 1; pointer-events: auto; }
+.d1 { transition-delay: 0s; } .d2 { transition-delay: .5s; } .d3 { transition-delay: 1.1s; } .d4 { transition-delay: 1.8s; }
+
+/* back link at the top of inner pages */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: max(10px, env(safe-area-inset-top)) 16px 0;
+}
+.topbar .mark { font: italic 18px var(--serif); text-decoration: none; }

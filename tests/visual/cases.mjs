@@ -2,6 +2,26 @@
 const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 
 export const cases = [
+  {
+    name: "landing",
+    url: "index.html",
+    waitMs: 13000,
+    check: async (page) => {
+      const r = await page.evaluate(() => {
+        const vis = (el) => el && getComputedStyle(el).opacity > 0.9 && el.getBoundingClientRect().width > 0;
+        const left = document.querySelector(".side.left"), right = document.querySelector(".side.right");
+        const a = left?.getBoundingClientRect(), b = right?.getBoundingClientRect();
+        return {
+          leftLink: vis(left) && !!left.querySelector('a[href="gallery.html"]'),
+          rightSoon: !!right && right.textContent.includes("coming soon") && !right.querySelector("a[href]"),
+          overlap: !!(a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
+        };
+      });
+      assert(r.leftLink, "left side with gallery link not visible");
+      assert(r.rightSoon, "right side must say coming soon with no link");
+      assert(!r.overlap, "side panels overlap");
+    },
+  },
   { name: "bloom-white-lilies", url: "bloom.html?b=white-lilies", waitMs: 11000 },
   { name: "bloom-garden-mix", url: "bloom.html?b=garden-mix", waitMs: 11000 },
   { name: "bloom-pink-lily", url: "bloom.html?b=pink-lily", waitMs: 11000 },
