@@ -38,15 +38,16 @@
     { id: "chrysanthemum", name: "Chrysanthemum", cat: "fillers", price: 3000, size: 0.85, blurb: "Spidery golden petals that fill every gap." },
   ];
 
+  // Each wrap is its own way of wrapping, in its own colours (c1 main, c2 accent).
   const WRAPS = [
-    { id: "kraft", name: "Kraft paper", price: 4000, color: [196, 160, 112], texture: "speckle", blurb: "Warm brown, rustic and honest." },
-    { id: "cream", name: "Cream tissue", price: 5000, color: [236, 226, 204], texture: "soft", blurb: "Soft layered tissue in ivory." },
-    { id: "blush", name: "Blush paper", price: 6000, color: [236, 170, 182], texture: "soft", blurb: "Matte pink with a gentle sheen." },
-    { id: "sage", name: "Sage paper", price: 6000, color: [160, 184, 146], texture: "soft", blurb: "Muted green, calm and modern." },
-    { id: "black", name: "Matte black", price: 8000, color: [70, 68, 74], texture: "matte", blurb: "Dramatic, lets the colours glow." },
-    { id: "newsprint", name: "Newsprint", price: 5000, color: [214, 210, 196], texture: "news", blurb: "Printed columns, a Paris-market look." },
-    { id: "linen", name: "Linen", price: 12000, color: [208, 196, 170], texture: "weave", blurb: "Woven natural fabric, premium." },
-    { id: "cellophane", name: "Clear cellophane", price: 3000, color: [210, 232, 240], texture: "clear", blurb: "See-through with a crisp shine." },
+    { id: "blush", name: "Blush petal fan", price: 12000, style: "fan", color: [240, 168, 176], c2: [250, 248, 244], blurb: "Korean-style layered sheets fanned out behind the flowers, pink and white." },
+    { id: "kraft", name: "Kraft cone", price: 4000, style: "cone", color: [196, 160, 112], texture: "speckle", blurb: "The classic: brown paper rolled into a cone." },
+    { id: "lilac", name: "Lilac ruffle collar", price: 8000, style: "collar", color: [196, 170, 228], c2: [238, 228, 248], blurb: "A round posy in a scalloped lilac collar." },
+    { id: "sage", name: "Sage double square", price: 7000, style: "diamond", color: [160, 188, 146], c2: [238, 234, 216], blurb: "Two square sheets turned like diamonds, a folded front." },
+    { id: "newsprint", name: "Paris newsprint", price: 5000, style: "news", color: [218, 214, 200], blurb: "Printed sheets wrapped loose, like a Paris flower market." },
+    { id: "cream", name: "Cream tulle cloud", price: 9000, style: "ruffle", color: [246, 238, 222], c2: [252, 250, 244], blurb: "Puffs of soft tulle all around, a ruffled sleeve." },
+    { id: "black", name: "Black hat box", price: 18000, style: "box", color: [58, 56, 62], c2: [228, 188, 98], blurb: "Flowers set into a round black box with a gold rim." },
+    { id: "cellophane", name: "Clear polka sleeve", price: 4000, style: "clear", color: [214, 234, 244], blurb: "A crisp see-through sleeve with white polka dots." },
   ];
 
   const RIBBONS = [
@@ -108,7 +109,7 @@
   };
 
   const RULES = { maxStems: 40, maxPerFlower: 24 };
-  const DEFAULT_SPEC = { f: {}, w: "kraft", r: "satin", s: "round", g: {} };
+  const DEFAULT_SPEC = { f: {}, w: "blush", r: "silk", s: "round", g: {} };
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
   const FLOWER = byId(FLOWERS), WRAP = byId(WRAPS), RIBBON = byId(RIBBONS), SHAPE = byId(SHAPES), GIFT = byId(GIFTS);

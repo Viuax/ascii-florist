@@ -10,7 +10,7 @@
   const F = root.Flora, D = root.ShopData;
   const TAU = Math.PI * 2;
   const BIND = { x: 500, y: 1000 };
-  const R0 = 105;
+  const R0 = 125;
 
   function mulberry32(a) {
     return function () {
@@ -94,10 +94,11 @@
 
     const shape = spec.s;
     const ratio = shape === "loose" ? 1.3 : 1.15;
-    const maxA = shape === "loose" ? 440 : 400;
+    const maxA = shape === "loose" ? 450 : 420;
     const area = Math.max(0.6, heads.reduce((s, h) => s + h.size * h.size, 0) + nFill * 0.15);
-    const u = Math.max(0.42, Math.min(1.12, Math.sqrt((0.9 * maxA * (maxA / ratio)) / (R0 * R0 * area))));
-    const b = Math.sqrt((area * R0 * R0 * u * u) / 0.9 / ratio), a = b * ratio;
+    // packed densely (heads overlap a little), like a florist's face of blooms
+    const u = Math.max(0.5, Math.min(1.1, Math.sqrt((1.05 * maxA * (maxA / ratio)) / (R0 * R0 * area))));
+    const b = Math.sqrt((area * R0 * R0 * u * u) / 1.05 / ratio), a = b * ratio;
     const C = { x: BIND.x, y: BIND.y - (290 + 0.8 * b) };
     const g = Math.max(u, 0.7); // greenery scale
 
@@ -113,7 +114,7 @@
         for (let j = i + 1; j < n; j++) {
           const p = heads[i], q = heads[j];
           let dx = q.x - p.x, dy = q.y - p.y;
-          const d = Math.hypot(dx, dy) || 0.01, min = (p.R + q.R) * 0.8;
+          const d = Math.hypot(dx, dy) || 0.01, min = (p.R + q.R) * 0.74;
           if (d < min) {
             const push = (min - d) / 2;
             dx /= d; dy /= d;
@@ -193,9 +194,14 @@
     const low = Array.from({ length: nLow }, (_, i) => ({
       x0: BIND.x - 26 + (52 * i) / nLow, x1: BIND.x - 50 + (100 * i) / nLow + R(-4, 4), y1: R(1205, 1238),
     }));
-    const wrapTop = C.y + b * (shape === "cascade" ? 0.45 : 0.62);
-    const wrap = spec.w === "none" ? null : Object.assign({ x: BIND.x, y: wrapTop, w: Math.max(300, 2 * a * 0.95), h: 1190 - wrapTop }, D.WRAP[spec.w]);
+    const wd = D.WRAP[spec.w];
+    const wrap = spec.w === "none" ? null : { style: wd.style, color: wd.color, c2: wd.c2 || wd.color, texture: wd.texture, C, a, b, bind: BIND, bottom: 1190, t: 0.05 };
     const ribbon = spec.r === "none" ? null : Object.assign({ x: BIND.x, y: BIND.y + 5, sheen: spec.r === "velvet" ? 0.4 : 1, t: 0.12 }, D.RIBBON[spec.r]);
+    if (ribbon && wrap && wrap.style === "box") {
+      // the bow sits on the front of the box
+      const top = C.y + b * 0.55;
+      Object.assign(ribbon, { x: BIND.x + a * 0.45, y: top + (1220 - top) * 0.35 });
+    }
 
     // gifts and toppers
     const gs = spec.g, gifts = { plan: giftPlan(gs) };
@@ -229,14 +235,15 @@
     };
     plan.back.forEach(item);
     if (plan.plush) F.plush(P, plan.plush);
-    for (const s of S.low) {
+    const boxed = S.wrap && S.wrap.style === "box";
+    if (!boxed) for (const s of S.low) {
       ctx.beginPath();
       ctx.moveTo(s.x0, BIND.y - 10);
       ctx.lineTo(s.x1, s.y1);
       P.stroke(stemColor, stemTime, 9);
     }
-    if (S.wrap) F.wrapPaper(P, Object.assign({ part: "back", t: 0.05 }, S.wrap));
-    for (const s of S.stems) {
+    if (S.wrap) F.wrapStyle(P, S.wrap, "back");
+    if (!boxed) for (const s of S.stems) {
       ctx.beginPath();
       ctx.moveTo(s.x0, s.y0);
       ctx.quadraticCurveTo(s.cx, s.cy, s.x1, s.y1);
@@ -248,9 +255,9 @@
     S.leaves.forEach((l) => !l.front && F.leaf(P, l));
     S.babys.forEach((c) => !c.front && F.babysBreath(P, c));
     const cascade = S.shape === "cascade";
-    if (cascade && S.wrap) F.wrapPaper(P, Object.assign({ part: "front", t: 0.08 }, S.wrap));
+    if (cascade && S.wrap) F.wrapStyle(P, S.wrap, "front");
     for (const h of S.heads) F.KINDS[h.id].draw(P, h);
-    if (!cascade && S.wrap) F.wrapPaper(P, Object.assign({ part: "front", t: 0.08 }, S.wrap));
+    if (!cascade && S.wrap) F.wrapStyle(P, S.wrap, "front");
     S.leaves.forEach((l) => l.front && F.leaf(P, l));
     S.babys.forEach((c) => c.front && F.babysBreath(P, c));
     if (S.ribbon) F.bow(P, S.ribbon);
@@ -312,7 +319,7 @@
       S0.lav.forEach((e) => { add(e.x, e.y, 30); add(e.x + Math.cos(e.ang) * e.L, e.y + Math.sin(e.ang) * e.L, 30); });
       S0.babys.forEach((c) => add(c.x, c.y, c.r * 1.3));
       frame = toCard(x0 - 40, y0 - 40, x1 + 40, Math.max(y1 + 120, y0 + 200));
-    } else frame = toCard(60, 60, 940, 1245);
+    } else frame = toCard(0, 0, 1000, 1250);
     return framed(frame, (rng) => layout(s, rng), render, seed);
   }
 
@@ -331,7 +338,7 @@
       const q = fl.filler ? 4 : fl.size >= 1.25 || id === "lily-of-the-valley" ? 1 : 3;
       return specScene({ f: { [id]: q }, w: "none", r: "none" }, 11, "heads");
     }
-    if (kind === "wrap") return specScene({ f: { rose: 2, daisy: 2, eucalyptus: 3 }, w: id, r: "none" }, 5);
+    if (kind === "wrap") return specScene({ f: { rose: 4, peony: 1, daisy: 2, "babys-breath": 2 }, w: id, r: id === "black" ? "gold" : "silk" }, 5);
     if (kind === "shape") return specScene({ f: SAMPLE, w: "kraft", r: "twine", s: id }, 5);
     if (kind === "ribbon") {
       const rb = Object.assign({ x: 500, y: 640, s: 1.6, sheen: id === "velvet" ? 0.4 : 1, t: 0.4 }, D.RIBBON[id]);

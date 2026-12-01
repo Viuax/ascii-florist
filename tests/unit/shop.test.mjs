@@ -29,7 +29,7 @@ test("catalog_shape", () => {
 test("normalize_clamps_and_cleans", () => {
   const s = D.normalizeSpec({ f: { rose: 30, nope: 3, tulip: -2, daisy: "4.7" }, w: "gold-foil", r: "none", s: "cascade", g: { teddy: "l", bag: "x", fake: 1 } });
   assert.deepEqual(s.f, { rose: 24, daisy: 4 });
-  assert.equal(s.w, "kraft");
+  assert.equal(s.w, "blush", "unknown wrap falls back to the default fan");
   assert.equal(s.r, "none");
   assert.equal(s.s, "cascade");
   assert.deepEqual(s.g, { teddy: "l" });
@@ -50,14 +50,14 @@ test("normalize_garbage", () => {
   for (const g of [null, 5, "x", [], { f: [1, 2] }]) {
     const s = D.normalizeSpec(g);
     assert.deepEqual(s.f, {});
-    assert.equal(s.w, "kraft");
+    assert.equal(s.w, "blush");
   }
 });
 
 test("price_spec", () => {
-  const s = D.normalizeSpec({ f: { rose: 3, lavender: 2 }, w: "linen", r: "silk", s: "cascade", g: { chocolates: "l", banner: "bday" } });
+  const s = D.normalizeSpec({ f: { rose: 3, lavender: 2 }, w: "lilac", r: "satin", s: "cascade", g: { chocolates: "l", banner: "bday" } });
   const p = D.priceSpec(s);
-  const expect = 3 * 6000 + 2 * 2500 + 12000 + 5000 + 5000 + 45000 + 5000;
+  const expect = 3 * 6000 + 2 * 2500 + 8000 + 3000 + 5000 + 45000 + 5000;
   assert.equal(p.total, expect);
   assert.equal(p.lines.reduce((a, l) => a + l.amount, 0), expect);
 });
@@ -67,7 +67,7 @@ test("quote_ready_and_custom", () => {
   assert.equal(r.total, D.READY.tulips);
   assert.deepEqual(r.item, { b: "tulips", to: "Mom", m: "hi", env: "sage" });
   const c = D.quote({ c: { f: { rose: 2 } }, from: "Z" }, S.clampNote);
-  assert.equal(c.total, 2 * 6000 + 4000 + 3000);
+  assert.equal(c.total, 2 * 6000 + 12000 + 5000, "default wrap is the blush fan with silk tails");
   assert.equal(c.item.from, "Z");
   assert.equal(D.quote({ c: { f: {} } }, S.clampNote), null, "empty bouquet");
   assert.equal(D.quote({ b: "nope" }, S.clampNote), null);
@@ -96,7 +96,7 @@ test("parse_item_link", () => {
 
 test("compose_layout", async () => {
   const { load: ld, mulberry32 } = await import("./load.mjs");
-  for (const f of ["js/flora.js", "js/flora-shop.js", "js/flora-gifts.js", "js/compose.js"]) ld(f);
+  for (const f of ["js/flora.js", "js/flora-shop.js", "js/flora-gifts.js", "js/flora-wraps.js", "js/compose.js"]) ld(f);
   const C = globalThis.Compose;
   const specs = [
     { f: { rose: 7, peony: 3, "babys-breath": 3, eucalyptus: 4 }, w: "blush", r: "satin" },

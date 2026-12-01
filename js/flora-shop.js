@@ -61,6 +61,25 @@
           P.fill(lin(b0.x, b0.y, tip.x, tip.y, [[0, shade(L.cols[0], br)], [0.45, shade(L.cols[1], br)], [1, shade(L.cols[2], br)]]),
             [b0.x, b0.y, h.t + li * 0.02, tip.x, tip.y, h.t + 0.12 + li * 0.02]);
           P.detail(() => {
+            // a soft vein down the petal and a darker one either side
+            const v0 = at(0.12, 0), v1 = at(0.85, 0);
+            ctx.strokeStyle = "rgba(255,255,255,0.28)";
+            ctx.lineWidth = Math.max(1, wid * 0.08);
+            ctx.beginPath();
+            ctx.moveTo(v0.x, v0.y);
+            ctx.lineTo(v1.x, v1.y);
+            ctx.stroke();
+            if (wid > R * 0.3) {
+              ctx.strokeStyle = "rgba(0,0,0,0.16)";
+              ctx.lineWidth = Math.max(1, wid * 0.05);
+              for (const sv of [-0.45, 0.45]) {
+                const s0 = at(0.2, sv), s1 = at(0.8, sv * 0.8);
+                ctx.beginPath();
+                ctx.moveTo(s0.x, s0.y);
+                ctx.lineTo(s1.x, s1.y);
+                ctx.stroke();
+              }
+            }
             path(ctx, pts);
             ctx.strokeStyle = "rgba(0,0,0,0.5)";
             ctx.lineWidth = Math.max(1.2, R * 0.018);
