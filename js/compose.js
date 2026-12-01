@@ -246,7 +246,7 @@
     if (crop === "heads") {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       const add = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
-      S0.heads.forEach((h) => add(h.x, h.y, h.R * (h.id === "orchid" ? 2.4 : 1.15)));
+      S0.heads.forEach((h) => add(h.x, h.y, h.R * (h.id === "orchid" ? 2.4 : h.id === "lily-of-the-valley" ? 1.5 : 1.15)));
       S0.euc.forEach((e) => { add(e.x, e.y, 30); add(e.x + Math.cos(e.ang) * e.L, e.y + Math.sin(e.ang) * e.L, 40); });
       S0.lav.forEach((e) => { add(e.x, e.y, 30); add(e.x + Math.cos(e.ang) * e.L, e.y + Math.sin(e.ang) * e.L, 30); });
       S0.babys.forEach((c) => add(c.x, c.y, c.r * 1.3));

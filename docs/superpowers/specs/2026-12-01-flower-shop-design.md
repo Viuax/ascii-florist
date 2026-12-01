@@ -63,7 +63,7 @@ Why: turn ascii florist into something people pay for, while keeping building an
 
 ## Calls made by the builder (owner can override)
 
-- Flowers: Romantic: rose, peony, ranunculus, carnation, tulip. Garden: sunflower, daisy, gerbera, dahlia, hydrangea, lavender. Elegant: lily, orchid, calla lily, iris, spider lily, anemone. Fillers: baby's breath, eucalyptus, chrysanthemum.
+- Flowers: Romantic: rose, peony, ranunculus, carnation, tulip. Garden: sunflower, daisy, gerbera, dahlia, hydrangea, lavender. Elegant: lily, orchid, calla lily, iris, spider lily, anemone, lily of the valley (added on request: 21 flowers). Fillers: baby's breath, eucalyptus, chrysanthemum.
 - 40 stems max, 24 of one flower max; at least one flower to check out.
 - The note (card) is free; the signature covers the note too, so a paid link can't be re-used with a different message.
 - Draft saved in the browser (localStorage) so a refresh keeps it.

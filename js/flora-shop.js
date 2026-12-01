@@ -416,6 +416,60 @@
     }
   }
 
+  // ---------- lily of the valley: white bells hanging from an arching stem ----------
+  function bell(P, x, y, r, t) {
+    const ctx = P.ctx;
+    const shape = () => {
+      ctx.beginPath();
+      ctx.moveTo(x - r * 0.45, y);
+      ctx.quadraticCurveTo(x - r * 0.78, y + r * 0.5, x - r, y + r * 1.1);
+      ctx.lineTo(x - r * 0.66, y + r * 0.96);
+      ctx.lineTo(x - r * 0.33, y + r * 1.16);
+      ctx.lineTo(x, y + r * 0.98);
+      ctx.lineTo(x + r * 0.33, y + r * 1.16);
+      ctx.lineTo(x + r * 0.66, y + r * 0.96);
+      ctx.lineTo(x + r, y + r * 1.1);
+      ctx.quadraticCurveTo(x + r * 0.78, y + r * 0.5, x + r * 0.45, y);
+      ctx.quadraticCurveTo(x, y - r * 0.38, x - r * 0.45, y);
+      ctx.closePath();
+    };
+    shape();
+    P.fill(lin(x - r, y - r * 0.3, x + r * 0.6, y + r * 1.1, [[0, rgb(255, 255, 255)], [0.6, rgb(252, 253, 248)], [1, rgb(226, 234, 214)]]), t);
+    P.detail(() => {
+      shape();
+      ctx.strokeStyle = "rgba(0,0,0,0.35)";
+      ctx.lineWidth = Math.max(1.2, r * 0.05);
+      ctx.stroke();
+    });
+  }
+  const valleyKind = {
+    parts: (rng) => ({ n: 7 + Math.floor(rng() * 3), flip: rng() < 0.5 ? -1 : 1, bend: 0.85 + rng() * 0.3 }),
+    draw(P, h) {
+      const ctx = P.ctx, R = h.R, p = h.p;
+      const sx = Math.abs(Math.cos(h.dir)) > 0.3 && h.tilt > 0.2 ? Math.sign(Math.cos(h.dir)) : p.flip;
+      F.leaf(P, { x: h.x - sx * R * 0.3, y: h.y + R * 1.1, ang: -Math.PI / 2 - sx * 0.22, L: R * 1.7, W: R * 0.5, bend: sx * 0.12, shade: 0.85, t: h.t - 0.06 });
+      const p0 = { x: h.x - sx * R * 0.4, y: h.y + R * 0.7 }, c = { x: h.x, y: h.y - R * 0.85 * p.bend }, p1 = { x: h.x + sx * R * 0.95, y: h.y - R * 0.05 };
+      const B = (u) => ({ x: (1 - u) * (1 - u) * p0.x + 2 * u * (1 - u) * c.x + u * u * p1.x, y: (1 - u) * (1 - u) * p0.y + 2 * u * (1 - u) * c.y + u * u * p1.y });
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.quadraticCurveTo(c.x, c.y, p1.x, p1.y);
+      P.stroke(rgb(110, 146, 80), [p0.x, p0.y, h.t, p1.x, p1.y, h.t + 0.06], Math.max(3, R * 0.04));
+      for (let i = 0; i < p.n; i++) {
+        const u = 0.3 + (0.68 * i) / (p.n - 1), q = B(u);
+        const r = R * 0.3 * (1.12 - 0.5 * u), drop = r * 0.55;
+        ctx.beginPath();
+        ctx.moveTo(q.x, q.y);
+        ctx.quadraticCurveTo(q.x + sx * r * 0.3, q.y + drop * 0.4, q.x, q.y + drop);
+        P.stroke(rgb(120, 156, 90), h.t + 0.04 + u * 0.06, Math.max(1.5, R * 0.02));
+        if (i === p.n - 1) {
+          ctx.beginPath();
+          ctx.ellipse(q.x, q.y + drop + r * 0.4, r * 0.45, r * 0.55, 0, 0, TAU);
+          P.fill(rgb(214, 228, 196), h.t + 0.1 + u * 0.06);
+        } else bell(P, q.x, q.y + drop, r, h.t + 0.06 + u * 0.08);
+      }
+    },
+  };
+
   const KINDS = {
     rose: roseKind("red"),
     peony: roseKind("blush", true),
@@ -433,6 +487,7 @@
     iris: irisKind,
     "spider-lily": spiderKind,
     anemone: radial(ANEMONE),
+    "lily-of-the-valley": valleyKind,
     chrysanthemum: mumKind,
   };
 

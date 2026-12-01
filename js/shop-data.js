@@ -32,6 +32,7 @@
     { id: "iris", name: "Iris", cat: "elegant", price: 6500, size: 1, blurb: "Deep violet falls with a gold flash." },
     { id: "spider-lily", name: "Spider lily", cat: "elegant", price: 11000, size: 1.05, blurb: "Scarlet, airy, with long curling stamens." },
     { id: "anemone", name: "Anemone", cat: "elegant", price: 6000, size: 0.9, blurb: "White petals around an ink-black eye." },
+    { id: "lily-of-the-valley", name: "Lily of the valley", cat: "elegant", price: 9000, size: 1, blurb: "Tiny white bells on an arching stem, sweetly scented." },
     { id: "babys-breath", name: "Baby's breath", cat: "fillers", price: 2000, size: 0.7, filler: true, blurb: "A mist of tiny white blossoms." },
     { id: "eucalyptus", name: "Eucalyptus", cat: "fillers", price: 2500, size: 0.8, filler: true, blurb: "Silver-dollar leaves, cool and fragrant." },
     { id: "chrysanthemum", name: "Chrysanthemum", cat: "fillers", price: 3000, size: 0.85, blurb: "Spidery golden petals that fill every gap." },
