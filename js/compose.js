@@ -22,6 +22,64 @@
     };
   }
 
+  /*
+   * Gifts sit together on the bouquet's right, like a bouquet set down next
+   * to a big plush: the plush sits behind the bouquet's edge, one gift rests
+   * in its lap, the rest line up at its feet; bag and champagne stand behind,
+   * the balloon floats above. Pure (no rng), so the frame width is known
+   * before drawing.
+   */
+  const PLUSH_H = { s: 560, l: 760, xl: 960 };
+  const FRONT = [["perfume", () => 230], ["chocolates", (v) => (v === "l" ? 340 : 300)], ["macarons", (v) => (v === "12" ? 340 : 300)], ["jewelry", () => 210], ["candle", () => 170]];
+  function giftPlan(g) {
+    const out = { back: [], plush: null, front: [], balloon: null, right: 1000 };
+    const ext = (x) => (out.right = Math.max(out.right, x));
+    const pid = D.GIFTS.find((x) => x.group === "plush" && g[x.id]);
+    const H = pid ? PLUSH_H[g[pid.id]] : 0, px = 800 + 0.24 * H;
+    if (pid) {
+      out.plush = { kind: pid.id, x: px, y: 1245, h: H, t: 0.74 };
+      ext(px + 0.44 * H);
+    }
+    let bx = pid ? px + 0.28 * H : 840;
+    if (g.champagne) {
+      out.back.push({ kind: "champagne", x: bx + 60, y: 1240, h: 560, t: 0.72 });
+      ext(bx + 200);
+      bx += 170;
+    }
+    if (g.bag) {
+      out.back.push({ kind: "bag", x: bx + 150, y: 1240, w: 320, h: 380, t: 0.72 });
+      ext(bx + 330);
+    }
+    const items = FRONT.filter(([id]) => g[id]).map(([id, w]) => ({ kind: id, variant: g[id], w: w(g[id]) }));
+    let first = 0;
+    if (pid && items.length) {
+      const it = items[0];
+      // held at the plush's side, like a box tucked under one arm
+      it.w = Math.min(it.w * 0.8, 0.3 * H);
+      it.x = px + 0.14 * H;
+      it.y = 1245 - 0.13 * H;
+      first = 1;
+    }
+    let fx = pid ? px + 0.34 * H : 770;
+    for (let i = first; i < items.length; i++) {
+      const it = items[i];
+      it.x = fx + it.w / 2;
+      it.y = 1248;
+      fx += it.w + 26;
+      ext(fx);
+    }
+    items.forEach((it, i) => (it.t = 0.8 + i * 0.02));
+    out.front = items;
+    if (g.balloon) {
+      const ax = pid ? px + 0.33 * H : 760, ay = pid ? 1245 - 0.34 * H : 1010;
+      const cx = ax + 110, cy = Math.max(150, ay - 560);
+      out.balloon = { x: ax, y: ay, cx, cy, s: 240, variant: g.balloon, t: 0.86 };
+      ext(cx + 150);
+    }
+    out.right = Math.round(out.right + 30);
+    return out;
+  }
+
   // Where everything goes. Pure: same spec + rng sequence -> same scene.
   function layout(spec, rng) {
     const R = (a, b) => a + rng() * (b - a);
@@ -140,10 +198,7 @@
     const ribbon = spec.r === "none" ? null : Object.assign({ x: BIND.x, y: BIND.y + 5, sheen: spec.r === "velvet" ? 0.4 : 1, t: 0.12 }, D.RIBBON[spec.r]);
 
     // gifts and toppers
-    const gs = spec.g, gifts = {};
-    if (gs.teddy) gifts.teddy = { x: 40, y: 1235, h: gs.teddy === "l" ? 520 : 380, t: 0.78 };
-    if (gs.bag) gifts.bag = { x: 960, y: 1235, w: 270, h: 320, t: 0.76 };
-    if (gs.chocolates) gifts.chocolates = { x: gs.bag ? 860 : 920, y: 1240, w: gs.chocolates === "l" ? 300 : 260, variant: gs.chocolates, t: 0.8 };
+    const gs = spec.g, gifts = { plan: giftPlan(gs) };
     if (gs.butterfly) {
       const top = heads.length ? heads.reduce((p, q) => ((q.x - C.x) - (q.y - C.y) * 0.6 > (p.x - C.x) - (p.y - C.y) * 0.6 ? q : p)) : { x: C.x, y: C.y, R: 80 };
       gifts.butterfly = { x: top.x + top.R * 0.35, y: top.y - top.R * 0.5, s: 70 * g, ang: -0.35, t: 0.86 };
@@ -165,7 +220,15 @@
     ctx.lineJoin = "round";
     const stemColor = F.lin(0, 1230, 0, 300, [[0, F.rgb(56, 96, 52)], [1, F.rgb(98, 146, 84)]]);
     const stemTime = [0, 1230, 0, 0, 300, 0.3];
-    if (S.gifts.bag) F.giftBag(P, S.gifts.bag);
+    const plan = S.gifts.plan;
+    const item = (it) => {
+      if (it.kind === "bag") F.giftBag(P, it);
+      else if (it.kind === "champagne") F.champagne(P, it);
+      else if (it.kind === "chocolates") F.chocolates(P, it);
+      else F[it.kind](P, it);
+    };
+    plan.back.forEach(item);
+    if (plan.plush) F.plush(P, plan.plush);
     for (const s of S.low) {
       ctx.beginPath();
       ctx.moveTo(s.x0, BIND.y - 10);
@@ -193,18 +256,16 @@
     if (S.ribbon) F.bow(P, S.ribbon);
     if (S.gifts.pearls) S.gifts.pearls.forEach((p) => F.pearl(P, p));
     if (S.gifts.butterfly) F.butterfly(P, S.gifts.butterfly);
-    if (S.gifts.chocolates) F.chocolates(P, S.gifts.chocolates);
-    if (S.gifts.teddy) F.teddy(P, S.gifts.teddy);
+    if (plan.balloon) F.balloon(P, plan.balloon);
+    plan.front.forEach(item);
   }
 
   function bouquet(spec) {
     const o = { id: "custom", name: "Your bouquet", blurb: "", seed: 7, duration: 7.5, height: 1250 };
     o.set = (s) => {
       o.spec = D.normalizeSpec(s);
-      const g = o.spec.g;
-      o.left = g.teddy ? (g.teddy === "l" ? 210 : 150) : 0;
-      o.right = g.bag ? 130 : g.chocolates ? (g.chocolates === "l" ? 110 : 90) : 0;
-      o.width = 1000 + o.left + o.right;
+      o.left = 0;
+      o.width = giftPlan(o.spec.g).right;
       o.envelopeAnchor = { x: BIND.x + 70 + o.left, y: BIND.y - 70, w: 100 };
       return o;
     };
@@ -286,10 +347,20 @@
       });
     }
     if (kind === "gift") {
+      const g = D.GIFT[id];
+      if (g.group === "plush") {
+        return framed(toCard(150, 90, 850, 1010), () => ({}), (P) => F.plush(P, { kind: id, x: 500, y: 1000, h: 700, t: 0.3 }));
+      }
+      const v = g.variants[0].id;
       const draws = {
         chocolates: [toCard(300, 520, 780, 1000), (P) => F.chocolates(P, { x: 540, y: 960, w: 380, variant: "s", t: 0.3 })],
-        teddy: [toCard(280, 380, 720, 1000), (P) => F.teddy(P, { x: 500, y: 980, h: 580, t: 0.3 })],
+        perfume: [toCard(250, 460, 760, 1000), (P) => F.perfume(P, { x: 520, y: 970, w: 300, t: 0.3 })],
+        macarons: [toCard(270, 520, 760, 1000), (P) => F.macarons(P, { x: 515, y: 960, w: 400, variant: v, t: 0.3 })],
+        candle: [toCard(320, 420, 680, 1000), (P) => F.candle(P, { x: 500, y: 970, w: 300, variant: v, t: 0.3 })],
+        jewelry: [toCard(300, 520, 700, 1000), (P) => F.jewelry(P, { x: 500, y: 960, w: 340, variant: v, t: 0.3 })],
+        champagne: [toCard(300, 340, 760, 1000), (P) => F.champagne(P, { x: 440, y: 980, h: 620, t: 0.3 })],
         bag: [toCard(300, 440, 720, 1000), (P) => F.giftBag(P, { x: 500, y: 980, w: 300, h: 360, t: 0.3 })],
+        balloon: [toCard(330, 260, 670, 980), (P) => F.balloon(P, { x: 470, y: 960, cx: 500, cy: 480, s: 300, variant: v, t: 0.3 })],
         butterfly: [toCard(360, 400, 640, 700), (P) => F.butterfly(P, { x: 500, y: 550, s: 120, ang: -0.2, t: 0.3 })],
         pearls: [toCard(380, 420, 620, 700), (P) => [[460, 520], [540, 560], [480, 620], [560, 480], [520, 640]].forEach(([x, y]) => F.pearl(P, { x, y, r: 26, t: 0.3 }))],
         banner: [toCard(260, 300, 640, 900), (P) => F.banner(P, { x0: 560, y0: 880, x1: 600, y1: 330, variant: "bday", t: 0.3 })],

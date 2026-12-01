@@ -65,20 +65,41 @@
   ];
 
   // variants: the customer picks one; price is per variant.
+  // sect: where it shows in the shop. group: only one item of a group per bouquet.
+  const sizes = (s, l, xl) => [{ id: "s", name: "Small · 30 cm", price: s }, { id: "l", name: "Large · 50 cm", price: l }]
+    .concat(xl ? [{ id: "xl", name: "Giant · 80 cm", price: xl }] : []);
   const GIFTS = [
-    { id: "chocolates", name: "Chocolates", blurb: "Hand-finished truffles.",
+    { id: "teddy", sect: "plush", group: "plush", name: "Teddy bear", blurb: "Honey-brown and huggable, with a red satin bow.", variants: sizes(35000, 65000, 120000) },
+    { id: "polar", sect: "plush", group: "plush", name: "Polar bear", blurb: "Snow-white, extra fluffy, with a blue bow.", variants: sizes(39000, 69000) },
+    { id: "panda", sect: "plush", group: "plush", name: "Panda", blurb: "Black-and-white cuddles and patchy eyes.", variants: sizes(39000, 69000) },
+    { id: "bunny", sect: "plush", group: "plush", name: "Bunny", blurb: "Long ears, pink nose, soft as a cloud.", variants: sizes(32000, 59000) },
+    { id: "kitten", sect: "plush", group: "plush", name: "Kitten", blurb: "A grey tabby with whiskers and a lavender bow.", variants: sizes(32000, 59000) },
+    { id: "chocolates", sect: "gift", name: "Chocolates", blurb: "Hand-finished truffles.",
       variants: [{ id: "s", name: "Truffle box · 9", price: 25000 }, { id: "l", name: "Heart box · 24", price: 45000 }] },
-    { id: "teddy", name: "Teddy bear", blurb: "Soft honey-brown bear.",
-      variants: [{ id: "s", name: "Small · 20 cm", price: 35000 }, { id: "l", name: "Large · 40 cm", price: 65000 }] },
-    { id: "bag", name: "Gift bag", blurb: "Kraft bag with rope handles.", variants: [{ id: "1", name: "Gift bag", price: 12000 }] },
-    { id: "butterfly", name: "Butterfly topper", blurb: "A blue butterfly resting on a bloom.", variants: [{ id: "1", name: "Butterfly", price: 6000 }] },
-    { id: "pearls", name: "Pearl pins", blurb: "Little pearls tucked between the petals.", variants: [{ id: "1", name: "Pearl pins", price: 8000 }] },
-    { id: "banner", name: "Occasion banner", blurb: "A small flag pick for the day.",
+    { id: "perfume", sect: "gift", name: "Perfume set", blurb: "A gilded red box and a crystal bottle.", variants: [{ id: "1", name: "Perfume set", price: 85000 }] },
+    { id: "macarons", sect: "gift", name: "Macarons", blurb: "Pastel French macarons in a pink box.",
+      variants: [{ id: "6", name: "Box of 6", price: 22000 }, { id: "12", name: "Box of 12", price: 38000 }] },
+    { id: "candle", sect: "gift", name: "Scented candle", blurb: "A glass jar candle, lit and glowing.",
+      variants: [{ id: "vanilla", name: "Vanilla", price: 28000 }, { id: "rose", name: "Rose", price: 28000 }] },
+    { id: "jewelry", sect: "gift", name: "Jewelry box", blurb: "Blue velvet with something sparkly inside.",
+      variants: [{ id: "ring", name: "Ring box", price: 45000 }, { id: "necklace", name: "Necklace box", price: 55000 }] },
+    { id: "champagne", sect: "gift", name: "Champagne", blurb: "A chilled bottle and a flute to share.", variants: [{ id: "1", name: "Champagne", price: 95000 }] },
+    { id: "bag", sect: "gift", name: "Gift bag", blurb: "Kraft bag with rope handles.", variants: [{ id: "1", name: "Gift bag", price: 12000 }] },
+    { id: "balloon", sect: "deco", name: "Heart balloon", blurb: "A foil heart floating above it all.",
+      variants: [{ id: "red", name: "Red", price: 9000 }, { id: "pink", name: "Pink", price: 9000 }, { id: "gold", name: "Gold", price: 9000 }] },
+    { id: "butterfly", sect: "deco", name: "Butterfly topper", blurb: "A blue butterfly resting on a bloom.", variants: [{ id: "1", name: "Butterfly", price: 6000 }] },
+    { id: "pearls", sect: "deco", name: "Pearl pins", blurb: "Little pearls tucked between the petals.", variants: [{ id: "1", name: "Pearl pins", price: 8000 }] },
+    { id: "banner", sect: "deco", name: "Occasion banner", blurb: "A small flag pick for the day.",
       variants: [
         { id: "bday", name: "Happy birthday", price: 5000 }, { id: "love", name: "With love", price: 5000 },
         { id: "congrats", name: "Congratulations", price: 5000 }, { id: "thanks", name: "Thank you", price: 5000 },
         { id: "well", name: "Get well soon", price: 5000 },
       ] },
+  ];
+  const GIFT_SECTIONS = [
+    { id: "plush", name: "Plush friends", note: "one per bouquet" },
+    { id: "gift", name: "Gifts" },
+    { id: "deco", name: "Finishing touches" },
   ];
 
   const READY = {
@@ -103,11 +124,13 @@
       const q = Math.min(RULES.maxPerFlower, left, Math.max(0, Math.floor(Number(want[fl.id]) || 0)));
       if (q > 0) { f[fl.id] = q; left -= q; }
     }
-    const g = {};
+    const g = {}, groups = {};
     const gw = isObj(s.g) ? s.g : {};
     for (const gi of GIFTS) {
       const v = gw[gi.id];
-      if (v != null && gi.variants.some((x) => x.id === String(v))) g[gi.id] = String(v);
+      if (v == null || !gi.variants.some((x) => x.id === String(v)) || (gi.group && groups[gi.group])) continue;
+      g[gi.id] = String(v);
+      if (gi.group) groups[gi.group] = gi.id;
     }
     return {
       f,
@@ -161,7 +184,7 @@
   const money = (v) => "₮" + Math.round(v).toLocaleString("en-US");
 
   root.ShopData = {
-    CATEGORIES, FLOWERS, WRAPS, RIBBONS, SHAPES, GIFTS, READY, RULES, DEFAULT_SPEC,
+    CATEGORIES, FLOWERS, WRAPS, RIBBONS, SHAPES, GIFTS, GIFT_SECTIONS, READY, RULES, DEFAULT_SPEC,
     FLOWER, WRAP, RIBBON, SHAPE, GIFT, normalizeSpec, stemCount, priceSpec, quote, money,
   };
 })(typeof window !== "undefined" ? window : globalThis);

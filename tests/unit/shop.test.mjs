@@ -22,7 +22,8 @@ test("catalog_shape", () => {
   assert.equal(D.WRAPS.length, 8);
   assert.equal(D.RIBBONS.length, 6);
   assert.equal(D.SHAPES.length, 3);
-  for (const id of ["chocolates", "teddy", "bag", "butterfly", "pearls", "banner"]) assert.ok(D.GIFT[id], id);
+  for (const id of ["chocolates", "teddy", "polar", "panda", "bunny", "kitten", "perfume", "macarons", "candle", "jewelry", "champagne", "balloon", "bag", "butterfly", "pearls", "banner"]) assert.ok(D.GIFT[id], id);
+  for (const g of D.GIFTS) assert.ok(D.GIFT_SECTIONS.some((s) => s.id === g.sect), g.id + " section");
 });
 
 test("normalize_clamps_and_cleans", () => {
@@ -38,6 +39,11 @@ test("normalize_caps_total_stems", () => {
   const s = D.normalizeSpec({ f: { rose: 24, peony: 24, tulip: 5 } });
   assert.equal(D.stemCount(s), 40);
   assert.deepEqual(s.f, { rose: 24, peony: 16 });
+});
+
+test("one_plush_per_bouquet", () => {
+  const s = D.normalizeSpec({ f: { rose: 1 }, g: { panda: "l", bunny: "s", balloon: "pink" } });
+  assert.deepEqual(s.g, { panda: "l", balloon: "pink" });
 });
 
 test("normalize_garbage", () => {
@@ -90,7 +96,7 @@ test("parse_item_link", () => {
 
 test("compose_layout", async () => {
   const { load: ld, mulberry32 } = await import("./load.mjs");
-  for (const f of ["js/flora.js", "js/flora-shop.js", "js/compose.js"]) ld(f);
+  for (const f of ["js/flora.js", "js/flora-shop.js", "js/flora-gifts.js", "js/compose.js"]) ld(f);
   const C = globalThis.Compose;
   const specs = [
     { f: { rose: 7, peony: 3, "babys-breath": 3, eucalyptus: 4 }, w: "blush", r: "satin" },
@@ -113,7 +119,16 @@ test("compose_layout", async () => {
     const e = b.envelopeAnchor;
     assert.ok(e.x > 0 && e.x < b.width && e.y > 0 && e.y < b.height);
   }
-  assert.equal(C.bouquet({ f: { rose: 1 }, g: { teddy: "l" } }).width, 1210);
+  const w0 = C.bouquet({ f: { rose: 1 } }).width;
+  assert.equal(w0, 1030, "no gifts: bouquet only");
+  const S1 = C.bouquet({ f: { rose: 1 }, g: { teddy: "l", perfume: "1", candle: "rose", balloon: "red", bag: "1" } });
+  const sc = S1.build(mulberry32(S1.seed));
+  assert.equal(sc.gifts.plan.plush.kind, "teddy");
+  assert.ok(sc.gifts.plan.plush.x > 900, "plush sits on the right, behind the bouquet edge");
+  assert.equal(sc.gifts.plan.front[0].kind, "perfume", "first gift in the lap");
+  assert.ok(Math.abs(sc.gifts.plan.front[0].x - sc.gifts.plan.plush.x) < 0.2 * sc.gifts.plan.plush.h, "lap gift held by the plush");
+  for (const it of sc.gifts.plan.front.concat(sc.gifts.plan.back)) assert.ok(it.x > 700 && it.x < S1.width, "gift inside the frame " + it.kind);
+  assert.ok(sc.gifts.plan.balloon.cy - 0.8 * sc.gifts.plan.balloon.s > 0, "balloon inside the top");
   for (const f of globalThis.ShopData.FLOWERS) assert.ok(globalThis.Flora.KINDS[f.id] || f.filler, "kind " + f.id);
   for (const k of ["wrap", "ribbon", "shape", "gift"]) {
     const list = { wrap: "WRAPS", ribbon: "RIBBONS", shape: "SHAPES", gift: "GIFTS" }[k];

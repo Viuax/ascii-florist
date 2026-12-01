@@ -157,12 +157,22 @@
     })
   );
 
-  // gifts: pick a variant, tap again to remove
-  for (const g of D.GIFTS) {
-    const vs = g.variants.map((v) =>
-      `<button class="btn" type="button" data-variant="${v.id}" aria-pressed="false">${g.variants.length > 1 ? v.name + " · " : "add · "}${D.money(v.price)}</button>`
-    ).join("");
-    $("gifts").append(card("gift", g, `<div class="variants">${vs}</div>`));
+  // gifts: pick a variant, tap again to remove. Plush friends: one at a time.
+  for (const sec of D.GIFT_SECTIONS) {
+    const head = document.createElement("div");
+    head.className = "group-head";
+    head.innerHTML = "<h2></h2>" + (sec.note ? '<span class="count"></span>' : "");
+    head.querySelector("h2").textContent = sec.name;
+    if (sec.note) head.querySelector(".count").textContent = sec.note;
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    $("gifts").append(head, grid);
+    for (const g of D.GIFTS.filter((x) => x.sect === sec.id)) {
+      const vs = g.variants.map((v) =>
+        `<button class="btn" type="button" data-variant="${v.id}" aria-pressed="false">${g.variants.length > 1 ? v.name + " · " : "add · "}${D.money(v.price)}</button>`
+      ).join("");
+      grid.append(card("gift", g, `<div class="variants">${vs}</div>`));
+    }
   }
   $("gifts").addEventListener("click", (e) => {
     const el = e.target.closest(".item");
@@ -172,7 +182,10 @@
     const v = btn ? btn.dataset.variant : spec.g[id] ? null : gift.variants[0].id;
     const g = Object.assign({}, spec.g);
     if (!v || g[id] === v) delete g[id];
-    else g[id] = v;
+    else {
+      if (gift.group) for (const x of D.GIFTS) if (x.group === gift.group) delete g[x.id];
+      g[id] = v;
+    }
     spec = D.normalizeSpec(Object.assign({}, spec, { g }));
     changed();
   });
