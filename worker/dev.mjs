@@ -1,0 +1,77 @@
+// Local dev: the site + the payment Worker on one port, with an in-memory
+// order store, a throwaway signing key and demo payments.
+// Usage: npm run dev   (PORT=8787 by default)
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import worker from "./src/index.mjs";
+
+const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const TYPES = {
+  ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon",
+};
+
+export function memoryKV() {
+  const m = new Map();
+  return {
+    async get(k) { return m.has(k) ? m.get(k) : null; },
+    async put(k, v) { m.set(k, String(v)); },
+  };
+}
+
+export async function startDev({ port = 8787, quiet = false } = {}) {
+  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const publicKey = Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url");
+  const env = {
+    ORDERS: memoryKV(),
+    PRIVATE_KEY: JSON.stringify(await crypto.subtle.exportKey("jwk", pair.privateKey)),
+    MOCK_PAYMENTS: "1",
+    ALLOWED_ORIGINS: "*",
+    SITE_URL: "",
+  };
+  const config = `window.FLORIST_CONFIG = ${JSON.stringify({ api: "/api", publicKey })};\n`;
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, `http://${req.headers.host}`);
+      if (url.pathname.startsWith("/api/")) {
+        const chunks = [];
+        for await (const c of req) chunks.push(c);
+        const body = ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(chunks);
+        const r = await worker.fetch(new Request(url, { method: req.method, headers: req.headers, body }), env);
+        res.writeHead(r.status, Object.fromEntries(r.headers));
+        res.end(Buffer.from(await r.arrayBuffer()));
+        return;
+      }
+      if (url.pathname === "/js/config.js") {
+        res.writeHead(200, { "content-type": TYPES[".js"], "cache-control": "no-store" });
+        res.end(config);
+        return;
+      }
+      let rel = decodeURIComponent(url.pathname);
+      if (rel.endsWith("/")) rel += "index.html";
+      const file = path.join(ROOT, rel);
+      if (!file.startsWith(ROOT) || rel.split("/").some((p) => p.startsWith(".") && p.length > 1) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+        res.writeHead(404, { "content-type": "text/plain" });
+        res.end("not found");
+        return;
+      }
+      res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      fs.createReadStream(file).pipe(res);
+    } catch (e) {
+      res.writeHead(500, { "content-type": "text/plain" });
+      res.end(String(e));
+    }
+  });
+  await new Promise((r) => server.listen(port, "127.0.0.1", r));
+  const base = `http://localhost:${server.address().port}/`;
+  env.SITE_URL = base;
+  if (!quiet) console.log(`ascii florist dev: ${base}  (demo payments, no money is taken)`);
+  return { base, env, publicKey, close: () => new Promise((r) => server.close(r)) };
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await startDev({ port: Number(process.env.PORT) || 8787 });
+}

@@ -1,0 +1,166 @@
+/*
+ * Shop catalog, prices and rules. Shared by the site and the payment
+ * Worker, so the Worker can recompute every total itself.
+ * Prices are in tögrög (₮).
+ */
+(function (root) {
+  "use strict";
+
+  const CATEGORIES = [
+    { id: "romantic", name: "Romantic" },
+    { id: "garden", name: "Garden" },
+    { id: "elegant", name: "Elegant" },
+    { id: "fillers", name: "Fillers & greens" },
+  ];
+
+  // size: head size relative to a rose; filler: drawn as sprays around the heads.
+  const FLOWERS = [
+    { id: "rose", name: "Rose", cat: "romantic", price: 6000, size: 1, blurb: "Velvet red, the classic way to say it." },
+    { id: "peony", name: "Peony", cat: "romantic", price: 12000, size: 1.3, blurb: "Big, ruffled, blush pink and a little extravagant." },
+    { id: "ranunculus", name: "Ranunculus", cat: "romantic", price: 7000, size: 0.85, blurb: "Paper-thin petals in tight coral swirls." },
+    { id: "carnation", name: "Carnation", cat: "romantic", price: 3500, size: 0.85, blurb: "Frilled edges, long-lasting, soft pink." },
+    { id: "tulip", name: "Tulip", cat: "romantic", price: 5000, size: 0.9, blurb: "Clean cups of colour that open with the light." },
+    { id: "sunflower", name: "Sunflower", cat: "garden", price: 8000, size: 1.25, blurb: "A dark heart and a ring of sunshine." },
+    { id: "daisy", name: "Daisy", cat: "garden", price: 3000, size: 0.8, blurb: "White petals, golden centre, pure cheer." },
+    { id: "gerbera", name: "Gerbera", cat: "garden", price: 4500, size: 1, blurb: "Bold orange petals in a perfect circle." },
+    { id: "dahlia", name: "Dahlia", cat: "garden", price: 9000, size: 1.15, blurb: "Layer on layer of pointed burgundy petals." },
+    { id: "hydrangea", name: "Hydrangea", cat: "garden", price: 14000, size: 1.5, blurb: "A cloud of tiny blue florets on one stem." },
+    { id: "lavender", name: "Lavender", cat: "garden", price: 2500, size: 0.6, filler: true, blurb: "Slim purple spikes that smell like summer." },
+    { id: "lily", name: "Lily", cat: "elegant", price: 10000, size: 1.25, blurb: "Pink star petals with freckled throats." },
+    { id: "orchid", name: "Orchid", cat: "elegant", price: 18000, size: 1.1, blurb: "A white phalaenopsis spray with a blushing lip." },
+    { id: "calla", name: "Calla lily", cat: "elegant", price: 9500, size: 0.9, blurb: "One smooth ivory curve, nothing extra." },
+    { id: "iris", name: "Iris", cat: "elegant", price: 6500, size: 1, blurb: "Deep violet falls with a gold flash." },
+    { id: "spider-lily", name: "Spider lily", cat: "elegant", price: 11000, size: 1.05, blurb: "Scarlet, airy, with long curling stamens." },
+    { id: "anemone", name: "Anemone", cat: "elegant", price: 6000, size: 0.9, blurb: "White petals around an ink-black eye." },
+    { id: "babys-breath", name: "Baby's breath", cat: "fillers", price: 2000, size: 0.7, filler: true, blurb: "A mist of tiny white blossoms." },
+    { id: "eucalyptus", name: "Eucalyptus", cat: "fillers", price: 2500, size: 0.8, filler: true, blurb: "Silver-dollar leaves, cool and fragrant." },
+    { id: "chrysanthemum", name: "Chrysanthemum", cat: "fillers", price: 3000, size: 0.85, blurb: "Spidery golden petals that fill every gap." },
+  ];
+
+  const WRAPS = [
+    { id: "kraft", name: "Kraft paper", price: 4000, color: [196, 160, 112], texture: "speckle", blurb: "Warm brown, rustic and honest." },
+    { id: "cream", name: "Cream tissue", price: 5000, color: [236, 226, 204], texture: "soft", blurb: "Soft layered tissue in ivory." },
+    { id: "blush", name: "Blush paper", price: 6000, color: [236, 170, 182], texture: "soft", blurb: "Matte pink with a gentle sheen." },
+    { id: "sage", name: "Sage paper", price: 6000, color: [160, 184, 146], texture: "soft", blurb: "Muted green, calm and modern." },
+    { id: "black", name: "Matte black", price: 8000, color: [70, 68, 74], texture: "matte", blurb: "Dramatic, lets the colours glow." },
+    { id: "newsprint", name: "Newsprint", price: 5000, color: [214, 210, 196], texture: "news", blurb: "Printed columns, a Paris-market look." },
+    { id: "linen", name: "Linen", price: 12000, color: [208, 196, 170], texture: "weave", blurb: "Woven natural fabric, premium." },
+    { id: "cellophane", name: "Clear cellophane", price: 3000, color: [210, 232, 240], texture: "clear", blurb: "See-through with a crisp shine." },
+  ];
+
+  const RIBBONS = [
+    { id: "satin", name: "Ivory satin bow", price: 3000, color: [240, 232, 212], style: "bow", blurb: "Classic double-loop bow." },
+    { id: "silk", name: "Blush silk tails", price: 5000, color: [240, 168, 186], style: "tails", blurb: "Long flowing tails, small knot." },
+    { id: "velvet", name: "Burgundy velvet", price: 6000, color: [128, 22, 44], style: "bow", blurb: "Deep, plush, wintery." },
+    { id: "twine", name: "Natural twine", price: 1500, color: [190, 150, 96], style: "twine", blurb: "Simple wrapped jute." },
+    { id: "lace", name: "White lace", price: 7000, color: [250, 248, 240], style: "lace", blurb: "Delicate open-work ribbon." },
+    { id: "gold", name: "Black, gold edge", price: 6500, color: [52, 48, 46], edge: [226, 186, 96], style: "bow", blurb: "Evening black with a gilded trim." },
+  ];
+
+  const SHAPES = [
+    { id: "round", name: "Round dome", price: 0, blurb: "Tight and even, flowers at one height." },
+    { id: "cascade", name: "Cascade", price: 5000, blurb: "Flowers trail down in a teardrop." },
+    { id: "loose", name: "Loose hand-tied", price: 0, blurb: "Airy, garden-gathered, uneven heights." },
+  ];
+
+  // variants: the customer picks one; price is per variant.
+  const GIFTS = [
+    { id: "chocolates", name: "Chocolates", blurb: "Hand-finished truffles.",
+      variants: [{ id: "s", name: "Truffle box · 9", price: 25000 }, { id: "l", name: "Heart box · 24", price: 45000 }] },
+    { id: "teddy", name: "Teddy bear", blurb: "Soft honey-brown bear.",
+      variants: [{ id: "s", name: "Small · 20 cm", price: 35000 }, { id: "l", name: "Large · 40 cm", price: 65000 }] },
+    { id: "bag", name: "Gift bag", blurb: "Kraft bag with rope handles.", variants: [{ id: "1", name: "Gift bag", price: 12000 }] },
+    { id: "butterfly", name: "Butterfly topper", blurb: "A blue butterfly resting on a bloom.", variants: [{ id: "1", name: "Butterfly", price: 6000 }] },
+    { id: "pearls", name: "Pearl pins", blurb: "Little pearls tucked between the petals.", variants: [{ id: "1", name: "Pearl pins", price: 8000 }] },
+    { id: "banner", name: "Occasion banner", blurb: "A small flag pick for the day.",
+      variants: [
+        { id: "bday", name: "Happy birthday", price: 5000 }, { id: "love", name: "With love", price: 5000 },
+        { id: "congrats", name: "Congratulations", price: 5000 }, { id: "thanks", name: "Thank you", price: 5000 },
+        { id: "well", name: "Get well soon", price: 5000 },
+      ] },
+  ];
+
+  const READY = {
+    "white-lilies": 95000, "garden-mix": 120000, "pink-lily": 85000,
+    "red-roses": 90000, "spider-lily": 80000, tulips: 70000,
+  };
+
+  const RULES = { maxStems: 40, maxPerFlower: 24 };
+  const DEFAULT_SPEC = { f: {}, w: "kraft", r: "satin", s: "round", g: {} };
+
+  const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
+  const FLOWER = byId(FLOWERS), WRAP = byId(WRAPS), RIBBON = byId(RIBBONS), SHAPE = byId(SHAPES), GIFT = byId(GIFTS);
+  const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
+
+  // Clean any spec: unknown ids dropped, quantities clamped, catalog order kept.
+  function normalizeSpec(spec) {
+    const s = isObj(spec) ? spec : {};
+    const f = {};
+    let left = RULES.maxStems;
+    const want = isObj(s.f) ? s.f : {};
+    for (const fl of FLOWERS) {
+      const q = Math.min(RULES.maxPerFlower, left, Math.max(0, Math.floor(Number(want[fl.id]) || 0)));
+      if (q > 0) { f[fl.id] = q; left -= q; }
+    }
+    const g = {};
+    const gw = isObj(s.g) ? s.g : {};
+    for (const gi of GIFTS) {
+      const v = gw[gi.id];
+      if (v != null && gi.variants.some((x) => x.id === String(v))) g[gi.id] = String(v);
+    }
+    return {
+      f,
+      w: s.w === "none" || WRAP[s.w] ? s.w : DEFAULT_SPEC.w,
+      r: s.r === "none" || RIBBON[s.r] ? s.r : DEFAULT_SPEC.r,
+      s: SHAPE[s.s] ? s.s : DEFAULT_SPEC.s,
+      g,
+    };
+  }
+
+  const stemCount = (spec) => Object.values(spec.f || {}).reduce((a, b) => a + b, 0);
+
+  // Line items and total for a normalized spec.
+  function priceSpec(spec) {
+    const lines = [];
+    for (const [id, q] of Object.entries(spec.f)) {
+      const fl = FLOWER[id];
+      lines.push({ kind: "flower", id, name: fl.name, qty: q, unit: fl.price, amount: q * fl.price });
+    }
+    if (spec.w !== "none") lines.push({ kind: "wrap", id: spec.w, name: WRAP[spec.w].name, qty: 1, unit: WRAP[spec.w].price, amount: WRAP[spec.w].price });
+    if (spec.r !== "none") lines.push({ kind: "ribbon", id: spec.r, name: RIBBON[spec.r].name, qty: 1, unit: RIBBON[spec.r].price, amount: RIBBON[spec.r].price });
+    const sh = SHAPE[spec.s];
+    if (sh.price) lines.push({ kind: "shape", id: sh.id, name: sh.name, qty: 1, unit: sh.price, amount: sh.price });
+    for (const [id, v] of Object.entries(spec.g)) {
+      const gi = GIFT[id], va = gi.variants.find((x) => x.id === v);
+      lines.push({ kind: "gift", id, variant: v, name: gi.variants.length > 1 ? `${gi.name} (${va.name})` : gi.name, qty: 1, unit: va.price, amount: va.price });
+    }
+    return { lines, total: lines.reduce((a, l) => a + l.amount, 0) };
+  }
+
+  // An item is what gets paid for and sent: a ready-made id or a custom spec, plus the note.
+  // Returns {item, lines, total} or null when it can't be bought.
+  function quote(item, clampNote) {
+    if (!isObj(item)) return null;
+    const note = clampNote ? clampNote(item) : {};
+    const n = {};
+    for (const k of ["to", "m", "from"]) if (note[k]) n[k] = note[k];
+    if (note.env && note.env !== "cream") n.env = note.env;
+    if (typeof item.b === "string" && READY[item.b]) {
+      return { item: Object.assign({ b: item.b }, n), lines: [{ kind: "ready", id: item.b, qty: 1, unit: READY[item.b], amount: READY[item.b] }], total: READY[item.b] };
+    }
+    if (isObj(item.c)) {
+      const c = normalizeSpec(item.c);
+      if (!stemCount(c)) return null;
+      const p = priceSpec(c);
+      return { item: Object.assign({ c }, n), lines: p.lines, total: p.total };
+    }
+    return null;
+  }
+
+  const money = (v) => "₮" + Math.round(v).toLocaleString("en-US");
+
+  root.ShopData = {
+    CATEGORIES, FLOWERS, WRAPS, RIBBONS, SHAPES, GIFTS, READY, RULES, DEFAULT_SPEC,
+    FLOWER, WRAP, RIBBON, SHAPE, GIFT, normalizeSpec, stemCount, priceSpec, quote, money,
+  };
+})(typeof window !== "undefined" ? window : globalThis);

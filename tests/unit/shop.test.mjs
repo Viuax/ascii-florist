@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { load } from "./load.mjs";
+
+load("js/share.js");
+load("js/shop-data.js");
+const D = globalThis.ShopData;
+const S = globalThis.FlowerShare;
+
+test("catalog_shape", () => {
+  assert.equal(D.FLOWERS.length, 20);
+  const cats = new Set(D.CATEGORIES.map((c) => c.id));
+  const ids = new Set();
+  for (const f of D.FLOWERS) {
+    assert.ok(!ids.has(f.id), "dup " + f.id);
+    ids.add(f.id);
+    assert.ok(cats.has(f.cat), f.id + " category");
+    assert.ok(Number.isInteger(f.price) && f.price > 0, f.id + " price");
+    assert.ok(f.name && f.blurb && f.size > 0, f.id);
+  }
+  for (const c of D.CATEGORIES) assert.ok(D.FLOWERS.some((f) => f.cat === c.id), c.id + " empty");
+  assert.equal(D.WRAPS.length, 8);
+  assert.equal(D.RIBBONS.length, 6);
+  assert.equal(D.SHAPES.length, 3);
+  for (const id of ["chocolates", "teddy", "bag", "butterfly", "pearls", "banner"]) assert.ok(D.GIFT[id], id);
+});
+
+test("normalize_clamps_and_cleans", () => {
+  const s = D.normalizeSpec({ f: { rose: 30, nope: 3, tulip: -2, daisy: "4.7" }, w: "gold-foil", r: "none", s: "cascade", g: { teddy: "l", bag: "x", fake: 1 } });
+  assert.deepEqual(s.f, { rose: 24, daisy: 4 });
+  assert.equal(s.w, "kraft");
+  assert.equal(s.r, "none");
+  assert.equal(s.s, "cascade");
+  assert.deepEqual(s.g, { teddy: "l" });
+});
+
+test("normalize_caps_total_stems", () => {
+  const s = D.normalizeSpec({ f: { rose: 24, peony: 24, tulip: 5 } });
+  assert.equal(D.stemCount(s), 40);
+  assert.deepEqual(s.f, { rose: 24, peony: 16 });
+});
+
+test("normalize_garbage", () => {
+  for (const g of [null, 5, "x", [], { f: [1, 2] }]) {
+    const s = D.normalizeSpec(g);
+    assert.deepEqual(s.f, {});
+    assert.equal(s.w, "kraft");
+  }
+});
+
+test("price_spec", () => {
+  const s = D.normalizeSpec({ f: { rose: 3, lavender: 2 }, w: "linen", r: "silk", s: "cascade", g: { chocolates: "l", banner: "bday" } });
+  const p = D.priceSpec(s);
+  const expect = 3 * 6000 + 2 * 2500 + 12000 + 5000 + 5000 + 45000 + 5000;
+  assert.equal(p.total, expect);
+  assert.equal(p.lines.reduce((a, l) => a + l.amount, 0), expect);
+});
+
+test("quote_ready_and_custom", () => {
+  const r = D.quote({ b: "tulips", to: "Mom", m: "hi", env: "sage" }, S.clampNote);
+  assert.equal(r.total, D.READY.tulips);
+  assert.deepEqual(r.item, { b: "tulips", to: "Mom", m: "hi", env: "sage" });
+  const c = D.quote({ c: { f: { rose: 2 } }, from: "Z" }, S.clampNote);
+  assert.equal(c.total, 2 * 6000 + 4000 + 3000);
+  assert.equal(c.item.from, "Z");
+  assert.equal(D.quote({ c: { f: {} } }, S.clampNote), null, "empty bouquet");
+  assert.equal(D.quote({ b: "nope" }, S.clampNote), null);
+  assert.equal(D.quote(null, S.clampNote), null);
+});
+
+test("money", () => assert.equal(D.money(125000), "₮125,000"));
+
+test("parse_item_link", () => {
+  const payload = S.encode({ c: { f: { rose: 2 } }, to: "A", m: "hello" });
+  const signed = S.parseLink("#" + payload + ".abc", "");
+  assert.equal(signed.sig, "abc");
+  assert.equal(signed.payload, payload);
+  assert.deepEqual(signed.item.c, { f: { rose: 2 } });
+  assert.equal(signed.note.to, "A");
+  const prev = S.parseLink(payload, "");
+  assert.equal(prev.sig, "");
+  const legacy = S.parseLink(new URL(S.makeLink("tulips", { m: "x" }, "https://a.b/")).hash, "?b=tulips");
+  assert.equal(legacy.item.b, "tulips");
+  assert.equal(legacy.note.m, "x");
+  assert.equal(legacy.sig, "");
+  assert.equal(S.parseLink("%%%", ""), null);
+  assert.equal(S.itemLink("P", "Q", "https://a.b/x/shop.html"), "https://a.b/x/bloom.html#P.Q");
+  assert.equal(S.itemLink("P", "", "https://a.b/x/shop.html"), "https://a.b/x/bloom.html#P");
+});

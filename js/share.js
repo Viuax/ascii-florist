@@ -68,5 +68,57 @@
     return url.toString();
   }
 
-  root.FlowerShare = { LIMITS, ENV_COLORS, encode, decode, clampNote, hasNote, readNote, makeLink };
+  /*
+   * Item links (shop). The whole item, {b: readyId} or {c: spec} plus the
+   * note fields, travels in the hash. A paid link carries a signature:
+   *   bloom.html#<payload>.<sig>   signed (sent)
+   *   bloom.html#<payload>         preview
+   * Legacy bloom.html?b=<id>#<note> links still read, as previews.
+   */
+  const isItem = (o) => !!(o && (typeof o.b === "string" || (o.c && typeof o.c === "object")));
+
+  function itemLink(payload, sig, baseHref) {
+    const url = new URL("bloom.html", baseHref || location.href);
+    url.search = "";
+    url.hash = sig ? payload + "." + sig : payload;
+    return url.toString();
+  }
+
+  // -> {item, note, payload, sig} or null
+  function parseLink(hash, search) {
+    const h = String(hash || "").replace(/^#/, "");
+    const [payload, sig] = h.split(".");
+    const obj = decode(payload);
+    if (isItem(obj)) {
+      const note = clampNote(obj);
+      return { item: obj, note: hasNote(note) ? note : null, payload, sig: sig || "" };
+    }
+    const b = new URLSearchParams(search || "").get("b");
+    if (b) return { item: { b }, note: readNote(h), payload: "", sig: "" };
+    return null;
+  }
+
+  const b64urlBytes = (s) => {
+    let t = String(s).replace(/-/g, "+").replace(/_/g, "/");
+    while (t.length % 4) t += "=";
+    return Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+  };
+
+  // ECDSA P-256 / SHA-256 over the payload text. publicKey: base64url raw point.
+  async function verify(payload, sig, publicKey) {
+    if (!payload || !sig || !publicKey) return false;
+    try {
+      const subtle = (root.crypto || {}).subtle;
+      if (!subtle) return false;
+      const key = await subtle.importKey("raw", b64urlBytes(publicKey), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+      return await subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key, b64urlBytes(sig), new TextEncoder().encode(payload));
+    } catch (e) {
+      return false;
+    }
+  }
+
+  root.FlowerShare = {
+    LIMITS, ENV_COLORS, encode, decode, clampNote, hasNote, readNote, makeLink,
+    isItem, itemLink, parseLink, verify, b64urlBytes,
+  };
 })(typeof window !== "undefined" ? window : globalThis);

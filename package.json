@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "test": "node --test \"tests/unit/**/*.test.mjs\"",
-    "smoke": "node tests/visual/smoke.mjs"
+    "smoke": "node tests/visual/smoke.mjs",
+    "dev": "node worker/dev.mjs",
+    "keygen": "node worker/keygen.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^23.11.1"

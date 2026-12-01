@@ -1,0 +1,14 @@
+name = "ascii-florist-pay"
+main = "src/index.mjs"
+compatibility_date = "2026-11-01"
+
+# Create with: npx wrangler kv namespace create ORDERS   (then paste the id here)
+kv_namespaces = [{ binding = "ORDERS", id = "REPLACE_WITH_KV_ID" }]
+
+[vars]
+SITE_URL = "https://viuax.github.io/ascii-florist/"
+ALLOWED_ORIGINS = "https://viuax.github.io"
+# "1" = stand-in payments (no money). Set to "0" once byl.mn is wired in.
+MOCK_PAYMENTS = "1"
+
+# Secret (not here): PRIVATE_KEY  ->  npm run keygen, then: npx wrangler secret put PRIVATE_KEY
