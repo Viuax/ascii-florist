@@ -24,7 +24,7 @@
     const b = item.c ? Compose.bouquet(item.c) : Catalog.get(item.b);
     if (engine) engine.destroy();
     engine = AsciiBloom.create($("preview"), {
-      bouquet: b, speed: 0.6, padding: 8, stars: false,
+      bouquet: b, speed: 0.6, padding: 8, stars: false, scatter: true, scatterOrder: 0.12,
       fitWidth: !item.c && b.width > b.height ? 0.9 : 1,
       decorate: note ? (P) => Flora.envelope(P, Object.assign({ color: note.env }, b.envelopeAnchor)) : null,
     });

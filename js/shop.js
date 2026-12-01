@@ -43,6 +43,8 @@
   const bouquet = Compose.bouquet(spec);
   const engine = (window.__engine = AsciiBloom.create($("preview"), {
     bouquet,
+    scatter: true,
+    scatterOrder: 0.12,
     speed: 0.6,
     padding: 10,
     glow: 1.1,

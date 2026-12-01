@@ -109,6 +109,9 @@
 
       const engine = (window.__engine = AsciiBloom.create(document.getElementById("stage"), {
         bouquet,
+        scatter: true,
+        scatterOrder: 0.12,
+        speed: 0.8,
         fitWidth: !item.c && bouquet.width > bouquet.height && innerWidth < innerHeight ? 0.7 : 1,
         reserveBottom: 40,
         decorate: note ? (P) => Flora.envelope(P, Object.assign({ color: note.env }, anchor)) : null,

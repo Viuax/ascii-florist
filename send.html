@@ -134,6 +134,8 @@
 
       const engine = (window.__engine = AsciiBloom.create(document.getElementById("preview"), {
         bouquet,
+        scatter: true,
+        scatterOrder: 0.12,
         speed: 0.75,
         fitWidth: bouquet.width > bouquet.height && innerWidth < 860 ? 0.7 : 1,
         decorate: (P) => {

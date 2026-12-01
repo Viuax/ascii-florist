@@ -84,7 +84,8 @@
         cellSize: null,
         fitWidth: 1, // <1 lets the bouquet's outer leaf tips run off narrow screens
         glow: 1.3,
-        scatter: false,
+        scatter: false, // characters fly in from all over the screen
+        scatterOrder: 0.5, // 0 = every part forms at once, 1 = strictly in drawing order
         interactive: false,
         repelRadius: 95, // soft light bloom behind the characters (0 = off)
         onDone: null,
@@ -227,7 +228,7 @@
             rgb,
             col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`,
             hi: `rgb(${rgb.map((v) => Math.min(255, v + 70)).join(",")})`,
-            reveal: o.scatter ? o.startDelay + (t * 0.5 + rnd() * 0.5) * TOTAL : o.startDelay + t * TOTAL + rnd() * JITTER,
+            reveal: o.scatter ? o.startDelay + (t * o.scatterOrder + rnd() * (1 - o.scatterOrder)) * TOTAL : o.startDelay + t * TOTAL + rnd() * JITTER,
             sx: rnd() * W, sy: rnd() * H, ph: rnd() * 6.28, wch: RAMP[Math.floor(rnd() * RAMP.length)],
             gi: r * cols + c, ox: 0, oy: 0, dist: false,
             tw: 0,
