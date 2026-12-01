@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Demo payment · ascii florist</title>
+  <meta name="theme-color" content="#000000">
+  <meta name="robots" content="noindex">
+  <link rel="stylesheet" href="css/site.css">
+  <style>
+    main { max-width: 30em; margin: 12vh auto 0; padding: 0 16px; }
+    .box { padding: 26px 24px 18px; }
+    h1 { font: italic 34px/1.1 var(--serif); margin: 8px 0 4px; }
+    .amt { font: italic 44px var(--serif); margin: 12px 0 4px; }
+    p { color: var(--dim); }
+    .row { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; }
+    .btn.go { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="box ascii-box">
+      <div class="label">demo payment</div>
+      <h1>Stand-in for byl.mn</h1>
+      <p>This page takes the place of byl.mn until payments are connected. No money is taken.</p>
+      <div class="amt" id="amt">…</div>
+      <div class="row">
+        <button class="btn go" id="pay" type="button" disabled>pay</button>
+        <a class="btn" id="cancel">cancel</a>
+      </div>
+      <p id="msg" aria-live="polite"></p>
+    </div>
+  </main>
+  <script src="js/config.js"></script>
+  <script src="js/shop-data.js"></script>
+  <script>
+    (function () {
+      const CFG = window.FLORIST_CONFIG || {};
+      const id = new URLSearchParams(location.search).get("order") || "";
+      const base = String(CFG.api || "").replace(/\/$/, "");
+      const back = "checkout.html?order=" + encodeURIComponent(id);
+      const pay = document.getElementById("pay"), msg = document.getElementById("msg");
+      document.getElementById("cancel").href = back;
+      fetch(base + "/orders/" + encodeURIComponent(id)).then((r) => r.json()).then((o) => {
+        if (!o.amount) throw new Error();
+        document.getElementById("amt").textContent = ShopData.money(o.amount);
+        pay.textContent = "pay " + ShopData.money(o.amount);
+        pay.disabled = o.status === "paid";
+        if (o.status === "paid") location.replace(back);
+      }).catch(() => (msg.textContent = "We couldn't find that order."));
+      pay.addEventListener("click", async () => {
+        pay.disabled = true;
+        pay.textContent = "paying…";
+        const r = await fetch(base + "/orders/" + encodeURIComponent(id) + "/demo-pay", { method: "POST" }).catch(() => null);
+        if (r && r.ok) location.replace(back);
+        else {
+          pay.disabled = false;
+          msg.textContent = "Demo payments are switched off here.";
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Build a bouquet · ascii florist</title>
+  <meta name="description" content="Build your own bouquet, written in letters: flowers, wrapping, ribbons and gifts.">
+  <meta name="theme-color" content="#000000">
+  <link rel="stylesheet" href="css/site.css">
+  <link rel="stylesheet" href="css/shop.css">
+</head>
+<body class="shop-page">
+  <nav class="topbar">
+    <a class="btn" href="index.html">← home</a>
+    <a class="mark" href="index.html">ascii florist</a>
+    <a class="btn" href="gallery.html">ready-made →</a>
+  </nav>
+
+  <div class="shop">
+    <div class="stage-col">
+      <div class="stage">
+        <canvas id="preview" aria-label="Live preview of your bouquet, drawn in text characters"></canvas>
+        <p class="empty" id="empty">pick a flower to start</p>
+        <button class="btn replay" id="replay" type="button">↻ replay</button>
+      </div>
+      <section class="summary" id="summary" aria-label="Your bouquet">
+        <div class="sum-head"><span class="label">your bouquet</span><span class="count" id="stems"></span></div>
+        <ul class="lines" id="lines"></ul>
+        <div class="total"><span class="label">total</span><strong id="total">₮0</strong></div>
+        <div class="actions">
+          <button class="btn" id="look" type="button">see it as they will ↗</button>
+          <button class="btn primary" id="buy" type="button">get the link</button>
+        </div>
+        <p class="hint" id="hint" aria-live="polite"></p>
+        <button class="btn quiet" id="reset" type="button">start over</button>
+      </section>
+    </div>
+
+    <main class="panel">
+      <header class="intro">
+        <div class="label">build a bouquet</div>
+        <h1>Make it yours</h1>
+        <p class="sub">Pick the flowers, the wrap and a gift or two. Building and previewing are free; you pay only when you send.</p>
+      </header>
+
+      <div class="tabs" role="tablist" aria-label="Bouquet parts">
+        <button class="tab" role="tab" id="t-flowers" aria-controls="p-flowers" aria-selected="true" type="button">flowers</button>
+        <button class="tab" role="tab" id="t-wrap" aria-controls="p-wrap" aria-selected="false" type="button">wrap &amp; ribbon</button>
+        <button class="tab" role="tab" id="t-gifts" aria-controls="p-gifts" aria-selected="false" type="button">gifts</button>
+        <button class="tab" role="tab" id="t-card" aria-controls="p-card" aria-selected="false" type="button">card</button>
+      </div>
+
+      <section class="tabpanel" id="p-flowers" role="tabpanel" aria-labelledby="t-flowers">
+        <div class="filters" id="filters" role="group" aria-label="Flower type"></div>
+        <div class="grid" id="flowers"></div>
+      </section>
+
+      <section class="tabpanel" id="p-wrap" role="tabpanel" aria-labelledby="t-wrap" hidden>
+        <div class="group-head"><h2>Paper</h2><button class="btn quiet" type="button" data-none="w">no paper, just stems</button></div>
+        <div class="grid" id="wraps"></div>
+        <div class="group-head"><h2>Ribbon</h2><button class="btn quiet" type="button" data-none="r">no ribbon</button></div>
+        <div class="grid" id="ribbons"></div>
+        <div class="group-head"><h2>Arrangement</h2></div>
+        <div class="grid" id="shapes"></div>
+      </section>
+
+      <section class="tabpanel" id="p-gifts" role="tabpanel" aria-labelledby="t-gifts" hidden>
+        <p class="sub">They sit beside the bouquet when it opens.</p>
+        <div class="grid" id="gifts"></div>
+      </section>
+
+      <section class="tabpanel" id="p-card" role="tabpanel" aria-labelledby="t-card" hidden>
+        <p class="sub">Your note goes in a little envelope tucked into the ribbon. They tap it to read. The card is free.</p>
+        <form id="note" class="note" autocomplete="off">
+          <div class="field">
+            <label class="label" for="to">To <span class="count">optional</span></label>
+            <input id="to" name="to" maxlength="40" placeholder="Mom">
+          </div>
+          <div class="field">
+            <label class="label" for="m">Your note <span class="count" id="mcount">0 / 150</span></label>
+            <textarea id="m" name="m" placeholder="thinking of you today."></textarea>
+          </div>
+          <div class="field">
+            <label class="label" for="from">From <span class="count">optional</span></label>
+            <input id="from" name="from" maxlength="40" placeholder="your name">
+          </div>
+          <div class="field">
+            <span class="label">Envelope</span>
+            <div class="swatches" role="group" aria-label="Envelope color">
+              <button type="button" class="btn" data-env="cream" aria-pressed="true"><span class="chip" style="color:rgb(236,224,196)">■</span>cream</button>
+              <button type="button" class="btn" data-env="pink" aria-pressed="false"><span class="chip" style="color:rgb(240,170,190)">■</span>pink</button>
+              <button type="button" class="btn" data-env="sage" aria-pressed="false"><span class="chip" style="color:rgb(170,190,150)">■</span>sage</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <div class="bar" id="bar">
+    <div><span class="label">total</span> <strong id="barTotal">₮0</strong></div>
+    <button class="btn primary" id="barBuy" type="button">get the link</button>
+  </div>
+
+  <script src="js/ascii-engine.js"></script>
+  <script src="js/flora.js"></script>
+  <script src="js/share.js"></script>
+  <script src="js/shop-data.js"></script>
+  <script src="js/flora-shop.js"></script>
+  <script src="js/compose.js"></script>
+  <script src="js/shop.js"></script>
+</body>
+</html>

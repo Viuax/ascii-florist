@@ -39,11 +39,24 @@
     .letter-fly { position: fixed; inset: 0; pointer-events: none; font: 14px/1 var(--mono); color: #cfcdc3; }
     .letter-fly span { position: absolute; transition: transform .7s cubic-bezier(.2, .7, .2, 1), opacity .4s; }
     .letter-fly.gone span { opacity: 0; }
+    .occasion {
+      position: fixed; top: max(18px, env(safe-area-inset-top)); left: 0; right: 0; z-index: 2; margin: 0; text-align: center;
+      font: italic 24px var(--serif); text-shadow: 0 0 14px #000; opacity: 0; transition: opacity 1.6s ease; pointer-events: none;
+    }
+    .occasion.show { opacity: 1; }
+    .preview-tag {
+      position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 3; transform: translateX(-50%);
+      display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100vw - 24px);
+      padding: 4px 14px; background: rgba(0, 0, 0, .82); text-align: center;
+    }
+    .preview-tag .label { color: var(--accent); }
+    .preview-tag .btn { min-height: 36px; font-size: 12px; padding: 0; }
   </style>
 </head>
 <body>
   <canvas id="stage" aria-label="An animated bouquet drawn in text characters"></canvas>
 
+  <script src="js/config.js"></script>
   <script src="js/ascii-engine.js"></script>
   <script src="js/flora.js"></script>
   <script src="js/share.js"></script>
@@ -54,22 +67,52 @@
   <script src="js/bouquets/spider-lily.js"></script>
   <script src="js/bouquets/tulips.js"></script>
   <script src="js/catalog.js"></script>
+  <script src="js/shop-data.js"></script>
+  <script src="js/flora-shop.js"></script>
+  <script src="js/compose.js"></script>
   <script src="js/letter.js"></script>
   <script>
     (function () {
-      const bouquet = Catalog.get(new URLSearchParams(location.search).get("b"));
+      const S = FlowerShare;
+      const link = S.parseLink(location.hash, location.search) || { item: { b: "" }, note: null, payload: "", sig: "" };
+      const item = link.item;
+      const bouquet = item.c ? Compose.bouquet(item.c) : Catalog.get(item.b);
       window.__bouquetId = bouquet.id;
-      const note = FlowerShare.readNote(location.hash.slice(1));
+      const note = link.note;
+
+      // Paid links carry a signature; anything else is a preview.
+      window.__verified = null;
+      S.verify(link.payload, link.sig, (window.FLORIST_CONFIG || {}).publicKey).then((ok) => {
+        window.__verified = ok;
+        if (ok) return;
+        const tag = document.createElement("div");
+        tag.className = "preview-tag ascii-box";
+        tag.id = "preview-tag";
+        tag.innerHTML = '<span class="label">preview · not sent yet</span><a class="btn" href="shop.html">make your own →</a>';
+        document.body.append(tag);
+      });
+
+      const OCCASION = { bday: "happy birthday", love: "with love", congrats: "congratulations", thanks: "thank you", well: "get well soon" };
+      const occ = item.c && bouquet.spec.g.banner;
+      if (occ) {
+        const el = document.createElement("p");
+        el.className = "occasion";
+        el.id = "occasion";
+        el.textContent = OCCASION[occ];
+        document.body.append(el);
+      }
       if (note && note.to) document.title = "flowers for " + note.to;
       const anchor = bouquet.envelopeAnchor;
       let button = null;
 
       const engine = (window.__engine = AsciiBloom.create(document.getElementById("stage"), {
         bouquet,
-        fitWidth: bouquet.width > bouquet.height && innerWidth < innerHeight ? 0.7 : 1,
-        reserveBottom: 10,
+        fitWidth: !item.c && bouquet.width > bouquet.height && innerWidth < innerHeight ? 0.7 : 1,
+        reserveBottom: 40,
         decorate: note ? (P) => Flora.envelope(P, Object.assign({ color: note.env }, anchor)) : null,
         onDone: () => {
+          const o = document.getElementById("occasion");
+          if (o) o.classList.add("show");
           if (!note || button) return;
           engine.setFocus({ x: anchor.x, y: anchor.y, r: anchor.w * 0.8 });
           button = document.createElement("button");

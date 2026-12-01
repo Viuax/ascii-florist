@@ -1,7 +1,6 @@
 // Browser smoke tests. Usage: node tests/visual/smoke.mjs [--shot] [--only <name>]
 // SMOKE_BASE=<url/> runs against a deployed copy; CHROME_PATH overrides Chrome.
 import puppeteer from "puppeteer-core";
-import { pathToFileURL } from "node:url";
 import fs from "node:fs";
 import { cases } from "./cases.mjs";
 
@@ -9,7 +8,11 @@ const args = process.argv.slice(2);
 const shot = args.includes("--shot");
 const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const root = new URL("../../", import.meta.url);
-const BASE = process.env.SMOKE_BASE || pathToFileURL(root.pathname).href;
+// Default: run against the local dev server (site + payment API with demo payments).
+const { startDev } = await import("../../worker/dev.mjs");
+const dev = process.env.SMOKE_BASE ? null : await startDev({ port: 0, quiet: true });
+const BASE = process.env.SMOKE_BASE || dev.base;
+const ctx = { base: BASE, publicKey: dev && dev.publicKey };
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const SIZES = [
   { name: "desktop", width: 1440, height: 900 },
@@ -42,7 +45,7 @@ for (const c of cases) {
     await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: 2 });
     const label = `${c.name} @${size.name}`;
     try {
-      await page.goto(new URL(typeof c.url === "function" ? c.url() : c.url, BASE).href);
+      await page.goto(new URL(typeof c.url === "function" ? await c.url(ctx) : c.url, BASE).href);
       await new Promise((r) => setTimeout(r, c.waitMs ?? 3000));
       if (c.lit !== false) {
         const r = await litRatio(page, c.canvas || "canvas");
@@ -50,7 +53,7 @@ for (const c of cases) {
       }
       const sw = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
       if (sw[0] > sw[1]) throw new Error(`horizontal scroll: ${sw[0]} > ${sw[1]}`);
-      if (c.check) await c.check(page, size, { litRatio });
+      if (c.check) await c.check(page, size, { litRatio, ctx });
       if (errors.length) throw new Error("pageerror: " + errors.join(" | "));
       console.log("PASS", label);
     } catch (e) {
@@ -62,5 +65,6 @@ for (const c of cases) {
   }
 }
 await browser.close();
+if (dev) await dev.close();
 console.log(failed ? `${failed} failed` : "all passed");
 process.exit(failed ? 1 : 0);

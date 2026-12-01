@@ -81,6 +81,7 @@ async function markPaid(env, order, ref) {
 const view = (o) => {
   const out = { id: o.id, amount: o.amount, lines: o.lines, status: o.status, payload: o.payload };
   if (o.status === "paid") out.sig = o.sig;
+  else out.payUrl = o.payUrl;
   return out;
 };
 

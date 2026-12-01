@@ -5,7 +5,104 @@ const S = globalThis.FlowerShare;
 const letterHash = () => new URL(S.makeLink("garden-mix", { to: "Mom", m: "line one\n" + "x".repeat(60), from: "Z", env: "sage" }, "https://x.io/")).hash;
 const assert = (ok, msg) => { if (!ok) throw new Error(msg); };
 
+const custom = (spec, note) => S.encode(Object.assign({ c: spec }, note || {}));
+async function paidLink(ctx, payload) {
+  const api = ctx.base + "api";
+  const o = await (await fetch(api + "/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ payload }) })).json();
+  await fetch(api + "/orders/" + o.id + "/demo-pay", { method: "POST" });
+  const got = await (await fetch(api + "/orders/" + o.id)).json();
+  return { payload: got.payload, sig: got.sig };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 export const cases = [
+  {
+    name: "shop",
+    url: "shop.html",
+    waitMs: 2500,
+    canvas: "#preview",
+    lit: false,
+    check: async (page, size, { litRatio }) => {
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await sleep(1500);
+      const cards = await page.$$eval('[data-kind="flower"]', (e) => e.length);
+      assert(cards === 20, "20 flower cards, got " + cards);
+      assert(await page.$eval("#buy", (b) => b.disabled), "buy disabled with no flowers");
+      for (let i = 0; i < 3; i++) await page.click('[data-kind="flower"][data-id="rose"] [data-act="inc"]');
+      await page.click('[data-kind="flower"][data-id="daisy"] canvas');
+      assert((await page.$eval('[data-id="rose"] output', (e) => e.textContent)) === "3", "rose qty 3");
+      assert((await page.$eval('[data-id="daisy"] output', (e) => e.textContent)) === "1", "tap card adds one daisy");
+      await page.click("#t-gifts");
+      await page.click('[data-kind="gift"][data-id="teddy"] [data-variant="s"]');
+      await page.click("#t-wrap");
+      await page.click('[data-kind="wrap"][data-id="linen"] [data-pick]');
+      const total = await page.$eval("#total", (e) => e.textContent);
+      // 3 roses + 1 daisy + linen + satin + small teddy
+      assert(total === "₮" + (18000 + 3000 + 12000 + 3000 + 35000).toLocaleString("en-US"), "total " + total);
+      const lines = await page.$$eval("#lines li", (e) => e.length);
+      assert(lines === 5, "5 summary lines, got " + lines);
+      await page.click('#lines button[aria-label="remove Daisy"]');
+      assert((await page.$eval('[data-id="daisy"] output', (e) => e.textContent)) === "0", "daisy removed");
+      await sleep(2500);
+      const r = await litRatio(page, "#preview");
+      assert(r > 0.02, "preview lit " + r.toFixed(4));
+      await page.reload();
+      await sleep(800);
+      assert((await page.$eval('[data-id="rose"] output', (e) => e.textContent)) === "3", "draft survives reload");
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.click("#t-card");
+      await page.type("#to", "Mom");
+      const buy = size.name === "phone" ? "#barBuy" : "#buy";
+      await Promise.all([page.waitForNavigation(), page.click(buy)]);
+      const item = await page.evaluate(() => FlowerShare.decode(location.hash.slice(1)));
+      assert(item && item.c && item.c.f.rose === 3 && item.c.g.teddy === "s" && item.to === "Mom", "checkout item " + JSON.stringify(item));
+    },
+  },
+  {
+    name: "checkout-flow",
+    url: () => "checkout.html#" + custom({ f: { tulip: 5, eucalyptus: 2 }, g: { banner: "bday" } }, { to: "Ana", m: "happy day" }),
+    waitMs: 1500,
+    lit: false,
+    check: async (page) => {
+      const pay = await page.$eval("#pay", (b) => b.textContent);
+      assert(pay === "pay ₮42,000", "pay label " + pay);
+      await Promise.all([page.waitForNavigation(), page.click("#pay")]);
+      assert(page.url().includes("pay-demo.html?order="), "demo payment page: " + page.url());
+      await sleep(800);
+      await Promise.all([page.waitForNavigation(), page.click("#pay")]);
+      await page.waitForSelector("#s-paid:not([hidden])", { timeout: 8000 });
+      const link = await page.$eval("#url", (e) => e.textContent);
+      assert(/bloom\.html#[\w-]+\.[\w-]+$/.test(link), "signed link " + link);
+      await page.goto(link);
+      await sleep(11000);
+      const r = await page.evaluate(() => ({ v: window.__verified, tag: !!document.querySelector("#preview-tag"), env: !!document.querySelector("#envelope"), occ: document.querySelector("#occasion")?.textContent }));
+      assert(r.v === true, "link verifies");
+      assert(!r.tag, "no preview tag on a paid link");
+      assert(r.env, "envelope on a paid link with a note");
+      assert(r.occ === "happy birthday", "occasion " + r.occ);
+    },
+  },
+  {
+    name: "bloom-unpaid",
+    url: () => "bloom.html#" + custom({ f: { rose: 5, daisy: 4 }, g: { chocolates: "l" } }, { m: "hi" }),
+    waitMs: 9000,
+    check: async (page) => {
+      const r = await page.evaluate(() => ({ v: window.__verified, tag: !!document.querySelector("#preview-tag") }));
+      assert(r.v === false && r.tag, "unpaid custom link shows the preview tag");
+    },
+  },
+  {
+    name: "bloom-tampered",
+    sizes: ["desktop"],
+    url: async (ctx) => {
+      const { payload, sig } = await paidLink(ctx, S.encode({ b: "tulips", m: "paid for this" }));
+      const forged = S.encode(Object.assign(S.decode(payload), { m: "something else" }));
+      return "bloom.html#" + forged + "." + sig;
+    },
+    waitMs: 4000,
+    check: async (page) => assert(await page.$("#preview-tag"), "tampered link must show the preview tag"),
+  },
   {
     name: "bloom-letter",
     url: () => "bloom.html?b=garden-mix" + letterHash(),
@@ -56,9 +153,11 @@ export const cases = [
       assert(count === "150 / 150", "counter shows " + count);
       assert(len === 150, "textarea holds " + len);
       await page.click('[data-env="pink"]');
-      await page.click("#make");
-      const note = await page.evaluate(() => FlowerShare.readNote(new URL(document.querySelector("#url").textContent).hash.slice(1)));
-      assert(JSON.stringify(note) === JSON.stringify({ to: "", m: "a".repeat(150), from: "", env: "pink" }), "note " + JSON.stringify(note));
+      assert((await page.$eval("#price", (e) => e.textContent)) === "₮70,000", "price shown");
+      await Promise.all([page.waitForNavigation(), page.click("#make")]);
+      assert(page.url().includes("checkout.html#"), "goes to checkout: " + page.url());
+      const item = await page.evaluate(() => FlowerShare.decode(location.hash.slice(1)));
+      assert(JSON.stringify(item) === JSON.stringify({ b: "tulips", m: "a".repeat(150), env: "pink" }), "item " + JSON.stringify(item));
     },
   },
   {
@@ -93,12 +192,12 @@ export const cases = [
         const a = left?.getBoundingClientRect(), b = right?.getBoundingClientRect();
         return {
           leftLink: vis(left) && !!left.querySelector('a[href="gallery.html"]'),
-          rightSoon: !!right && right.textContent.includes("coming soon") && !right.querySelector("a[href]"),
+          rightShop: vis(right) && !!right.querySelector('a[href="shop.html"]'),
           overlap: !!(a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
         };
       });
       assert(r.leftLink, "left side with gallery link not visible");
-      assert(r.rightSoon, "right side must say coming soon with no link");
+      assert(r.rightShop, "right side must link to the shop");
       assert(!r.overlap, "side panels overlap");
     },
   },
