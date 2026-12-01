@@ -87,3 +87,36 @@ test("parse_item_link", () => {
   assert.equal(S.itemLink("P", "Q", "https://a.b/x/shop.html"), "https://a.b/x/bloom.html#P.Q");
   assert.equal(S.itemLink("P", "", "https://a.b/x/shop.html"), "https://a.b/x/bloom.html#P");
 });
+
+test("compose_layout", async () => {
+  const { load: ld, mulberry32 } = await import("./load.mjs");
+  for (const f of ["js/flora.js", "js/flora-shop.js", "js/compose.js"]) ld(f);
+  const C = globalThis.Compose;
+  const specs = [
+    { f: { rose: 7, peony: 3, "babys-breath": 3, eucalyptus: 4 }, w: "blush", r: "satin" },
+    { f: { sunflower: 3, lavender: 5 }, s: "loose", g: { teddy: "l", chocolates: "s", bag: "1" } },
+    { f: { orchid: 2, calla: 4, iris: 3 }, s: "cascade", g: { banner: "love", butterfly: "1", pearls: "1" } },
+    { f: { lavender: 4 }, w: "none", r: "none" },
+    { f: { rose: 24, peony: 16 } },
+  ];
+  for (const spec of specs) {
+    const b = C.bouquet(spec);
+    const a = JSON.stringify(b.build(mulberry32(b.seed))), c = JSON.stringify(b.build(mulberry32(b.seed)));
+    assert.equal(a, c, "deterministic");
+    const S = b.build(mulberry32(b.seed));
+    const heads = Object.entries(b.spec.f).filter(([id]) => !globalThis.ShopData.FLOWER[id].filler).reduce((s, [, q]) => s + q, 0);
+    assert.equal(S.heads.length, heads);
+    for (const h of S.heads) {
+      assert.ok(h.x > -60 && h.x < 1060 && h.y > -40 && h.y < 1250, `head in frame ${h.id} ${h.x},${h.y}`);
+      assert.ok(Number.isFinite(h.t) && h.t >= 0.3 && h.t <= 0.73);
+    }
+    const e = b.envelopeAnchor;
+    assert.ok(e.x > 0 && e.x < b.width && e.y > 0 && e.y < b.height);
+  }
+  assert.equal(C.bouquet({ f: { rose: 1 }, g: { teddy: "l" } }).width, 1210);
+  for (const f of globalThis.ShopData.FLOWERS) assert.ok(globalThis.Flora.KINDS[f.id] || f.filler, "kind " + f.id);
+  for (const k of ["wrap", "ribbon", "shape", "gift"]) {
+    const list = { wrap: "WRAPS", ribbon: "RIBBONS", shape: "SHAPES", gift: "GIFTS" }[k];
+    for (const it of globalThis.ShopData[list]) assert.ok(C.portrait(k, it.id), k + " " + it.id);
+  }
+});
