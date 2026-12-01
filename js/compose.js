@@ -246,7 +246,7 @@
     if (crop === "heads") {
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
       const add = (x, y, r) => { x0 = Math.min(x0, x - r); y0 = Math.min(y0, y - r); x1 = Math.max(x1, x + r); y1 = Math.max(y1, y + r); };
-      S0.heads.forEach((h) => add(h.x, h.y, h.R * (h.id === "orchid" ? 2.4 : h.id === "lily-of-the-valley" ? 1.5 : 1.15)));
+      S0.heads.forEach((h) => (h.id === "lily-of-the-valley" ? add(h.x, h.y - h.R * 0.1, h.R * 1.75) : add(h.x, h.y, h.R * (h.id === "orchid" ? 2.4 : 1.15))));
       S0.euc.forEach((e) => { add(e.x, e.y, 30); add(e.x + Math.cos(e.ang) * e.L, e.y + Math.sin(e.ang) * e.L, 40); });
       S0.lav.forEach((e) => { add(e.x, e.y, 30); add(e.x + Math.cos(e.ang) * e.L, e.y + Math.sin(e.ang) * e.L, 30); });
       S0.babys.forEach((c) => add(c.x, c.y, c.r * 1.3));
@@ -258,9 +258,16 @@
   const SAMPLE = { rose: 3, daisy: 3, ranunculus: 2, eucalyptus: 3 };
 
   function portrait(kind, id) {
+    if (kind === "flower" && id === "lily-of-the-valley") {
+      // a single raceme, close up, like a studio photo
+      const R = 190;
+      return framed(toCard(300, 300, 700, 1040), (rng) => ({
+        h: { x: 500, y: 640, R, tilt: 0, dir: 0, lean: 0, rot: 0, t: 0.3, p: Object.assign(F.KINDS[id].parts(rng, R), { flip: 1, n: 6 }) },
+      }), (P, S) => F.KINDS[id].draw(P, S.h), 9);
+    }
     if (kind === "flower") {
       const fl = D.FLOWER[id];
-      const q = fl.filler ? 4 : fl.size >= 1.25 ? 1 : 3;
+      const q = fl.filler ? 4 : fl.size >= 1.25 || id === "lily-of-the-valley" ? 1 : 3;
       return specScene({ f: { [id]: q }, w: "none", r: "none" }, 11, "heads");
     }
     if (kind === "wrap") return specScene({ f: { rose: 2, daisy: 2, eucalyptus: 3 }, w: id, r: "none" }, 5);

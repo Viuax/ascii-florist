@@ -416,57 +416,112 @@
     }
   }
 
-  // ---------- lily of the valley: white bells hanging from an arching stem ----------
-  function bell(P, x, y, r, t) {
+  // ---------- lily of the valley ----------
+  // One raceme, as in a close-up: a stalk that hooks over at the top, plump
+  // bells alternating left and right on curved pedicels, flared lobes that
+  // flick outward, bright tops shading to grey underneath.
+  // bell(): local space, attach point at (0, 0), y down, r = half width.
+  function bell(P, x0, y0, r, t, rot) {
     const ctx = P.ctx;
-    const shape = () => {
-      ctx.beginPath();
-      ctx.moveTo(x - r * 0.45, y);
-      ctx.quadraticCurveTo(x - r * 0.78, y + r * 0.5, x - r, y + r * 1.1);
-      ctx.lineTo(x - r * 0.66, y + r * 0.96);
-      ctx.lineTo(x - r * 0.33, y + r * 1.16);
-      ctx.lineTo(x, y + r * 0.98);
-      ctx.lineTo(x + r * 0.33, y + r * 1.16);
-      ctx.lineTo(x + r * 0.66, y + r * 0.96);
-      ctx.lineTo(x + r, y + r * 1.1);
-      ctx.quadraticCurveTo(x + r * 0.78, y + r * 0.5, x + r * 0.45, y);
-      ctx.quadraticCurveTo(x, y - r * 0.38, x - r * 0.45, y);
-      ctx.closePath();
-    };
+    ctx.save();
+    ctx.translate(x0, y0);
+    ctx.rotate(rot || 0);
+    const x = 0, y = 0;
+    const pts = [];
+    for (let i = 0; i <= 18; i++) {
+      const a = Math.PI + (i / 18) * Math.PI;
+      pts.push([Math.cos(a) * 1.02, 0.58 + Math.sin(a) * 0.8]);
+    }
+    pts.push([1.06, 0.74], [1.05, 0.93], [1.32, 0.97], [1.1, 1.13], [0.9, 1.2], [0.66, 1.34], [0.42, 1.26], [0.33, 1.38], [0.22, 1.27],
+      [0, 1.37], [-0.22, 1.27], [-0.33, 1.38], [-0.42, 1.26], [-0.66, 1.34], [-0.9, 1.2], [-1.1, 1.13], [-1.32, 0.97], [-1.05, 0.93], [-1.06, 0.74]);
+    const shape = () => path(ctx, pts.map(([u, v]) => ({ x: x + u * r, y: y + v * r })));
+    // the dark mouth under the lobes
+    ctx.beginPath();
+    ctx.ellipse(x, y + r * 1.24, r * 0.72, r * 0.13, 0, 0, TAU);
+    P.fill(rgb(70, 76, 66), t);
     shape();
-    P.fill(lin(x - r, y - r * 0.3, x + r * 0.6, y + r * 1.1, [[0, rgb(255, 255, 255)], [0.6, rgb(252, 253, 248)], [1, rgb(226, 234, 214)]]), t);
+    P.fill((cx) => {
+      const g = cx.createRadialGradient(x + r * 0.35, y + r * 0.05, r * 0.05, x + r * 0.1, y + r * 0.45, r * 1.65);
+      g.addColorStop(0, "rgb(255,255,255)");
+      g.addColorStop(0.45, "rgb(246,247,244)");
+      g.addColorStop(0.75, "rgb(192,197,190)");
+      g.addColorStop(1, "rgb(108,114,108)");
+      return g;
+    }, t);
     P.detail(() => {
-      shape();
-      ctx.strokeStyle = "rgba(0,0,0,0.35)";
-      ctx.lineWidth = Math.max(1.2, r * 0.05);
+      // grooves between the lobes and a shadow band above the flare
+      ctx.strokeStyle = "rgba(130,136,128,0.55)";
+      ctx.lineWidth = Math.max(1, r * 0.05);
+      for (const u of [-0.33, 0.33]) {
+        ctx.beginPath();
+        ctx.moveTo(x + u * r * 0.7, y + r * 0.3);
+        ctx.quadraticCurveTo(x + u * r * 1.05, y + r * 0.9, x + u * r, y + r * 1.3);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(118,124,116,0.7)";
+      ctx.lineWidth = Math.max(1, r * 0.1);
+      ctx.beginPath();
+      ctx.moveTo(x - r * 1.0, y + r * 0.98);
+      ctx.quadraticCurveTo(x, y + r * 1.16, x + r * 1.0, y + r * 0.98);
       ctx.stroke();
+      shape();
+      ctx.strokeStyle = "rgba(0,0,0,0.3)";
+      ctx.lineWidth = Math.max(1, r * 0.04);
+      ctx.stroke();
+      // yellow-green pistil peeking out
+      ctx.fillStyle = "rgb(214,222,120)";
+      ctx.beginPath();
+      ctx.ellipse(x + r * 0.06, y + r * 1.33, r * 0.08, r * 0.1, 0, 0, TAU);
+      ctx.fill();
     });
+    ctx.restore();
   }
   const valleyKind = {
-    parts: (rng) => ({ n: 7 + Math.floor(rng() * 3), flip: rng() < 0.5 ? -1 : 1, bend: 0.85 + rng() * 0.3 }),
+    parts: (rng) => ({
+      n: 6 + Math.floor(rng() * 2),
+      flip: rng() < 0.5 ? -1 : 1,
+      jit: Array.from({ length: 8 }, () => [(rng() - 0.5) * 0.12, 0.9 + rng() * 0.16]),
+    }),
     draw(P, h) {
-      const ctx = P.ctx, R = h.R, p = h.p;
-      const sx = Math.abs(Math.cos(h.dir)) > 0.3 && h.tilt > 0.2 ? Math.sign(Math.cos(h.dir)) : p.flip;
-      F.leaf(P, { x: h.x - sx * R * 0.3, y: h.y + R * 1.1, ang: -Math.PI / 2 - sx * 0.22, L: R * 1.7, W: R * 0.5, bend: sx * 0.12, shade: 0.85, t: h.t - 0.06 });
-      const p0 = { x: h.x - sx * R * 0.4, y: h.y + R * 0.7 }, c = { x: h.x, y: h.y - R * 0.85 * p.bend }, p1 = { x: h.x + sx * R * 0.95, y: h.y - R * 0.05 };
-      const B = (u) => ({ x: (1 - u) * (1 - u) * p0.x + 2 * u * (1 - u) * c.x + u * u * p1.x, y: (1 - u) * (1 - u) * p0.y + 2 * u * (1 - u) * c.y + u * u * p1.y });
+      const ctx = P.ctx, R = h.R, p = h.p, r0 = R * 0.36;
+      const sx = Math.abs(Math.cos(h.dir)) > 0.3 && h.tilt > 0.2 ? -Math.sign(Math.cos(h.dir)) : p.flip;
+      ctx.save();
+      ctx.translate(h.x, h.y);
+      ctx.rotate(h.lean * 0.7);
+      ctx.scale(sx, 1);
+      // stalk: up from below, hooking over to the left at the top
+      const stalk = (u) => {
+        if (u < 0.82) {
+          const k = u / 0.82;
+          return { x: R * (0.06 * Math.sin(k * 3) + 0.05 * k), y: R * (1.9 - 3.0 * k) };
+        }
+        const k = (u - 0.82) / 0.18, a = k * Math.PI * 0.85;
+        return { x: R * (0.11 - 0.28 * (1 - Math.cos(a)) - 0.05 * k), y: R * (-1.1 - 0.3 * Math.sin(a)) };
+      };
+      const stem = F.lin(0, R * 1.9, 0, -R * 1.4, [[0, rgb(70, 110, 52)], [1, rgb(170, 206, 100)]]);
       ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.quadraticCurveTo(c.x, c.y, p1.x, p1.y);
-      P.stroke(rgb(110, 146, 80), [p0.x, p0.y, h.t, p1.x, p1.y, h.t + 0.06], Math.max(3, R * 0.04));
-      for (let i = 0; i < p.n; i++) {
-        const u = 0.3 + (0.68 * i) / (p.n - 1), q = B(u);
-        const r = R * 0.3 * (1.12 - 0.5 * u), drop = r * 0.55;
-        ctx.beginPath();
-        ctx.moveTo(q.x, q.y);
-        ctx.quadraticCurveTo(q.x + sx * r * 0.3, q.y + drop * 0.4, q.x, q.y + drop);
-        P.stroke(rgb(120, 156, 90), h.t + 0.04 + u * 0.06, Math.max(1.5, R * 0.02));
-        if (i === p.n - 1) {
-          ctx.beginPath();
-          ctx.ellipse(q.x, q.y + drop + r * 0.4, r * 0.45, r * 0.55, 0, 0, TAU);
-          P.fill(rgb(214, 228, 196), h.t + 0.1 + u * 0.06);
-        } else bell(P, q.x, q.y + drop, r, h.t + 0.06 + u * 0.08);
+      for (let i = 0; i <= 40; i++) {
+        const q = stalk(i / 40);
+        i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y);
       }
+      P.stroke(stem, [0, R * 1.9, h.t, 0, -R * 1.4, h.t + 0.08], Math.max(3, R * 0.055));
+      // bells, top (on the hook) to bottom
+      for (let i = 0; i < p.n; i++) {
+        const top = i === 0;
+        const u = top ? 1 : 0.8 - (i - 1) * (0.62 / Math.max(1, p.n - 2));
+        const s = top ? stalk(1) : stalk(u);
+        const side = top ? -1 : i % 2 ? 1 : -1;
+        const [jx, js] = p.jit[i];
+        const r = r0 * js * (top ? 0.9 : 1);
+        const reach = top ? r * 0.25 : r * (1.05 + jx);
+        const end = { x: s.x + side * reach, y: s.y + (top ? r * 0.45 : r * 0.6) };
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.quadraticCurveTo(s.x + side * reach * 0.9, s.y - r * 0.35, end.x, end.y);
+        P.stroke(rgb(160, 198, 96), h.t + 0.05, Math.max(2, r * 0.12));
+        bell(P, end.x, end.y, r, h.t + 0.07 + i * 0.015, side * (top ? 0.12 : 0.2));
+      }
+      ctx.restore();
     },
   };
 
