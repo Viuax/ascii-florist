@@ -84,6 +84,25 @@ export const cases = [
     },
   },
   {
+    name: "free-links",
+    free: true,
+    url: () => "checkout.html#" + custom({ f: { "lily-of-the-valley": 5, rose: 3 } }, { to: "Bo", m: "test" }),
+    waitMs: 1500,
+    lit: false,
+    check: async (page) => {
+      assert((await page.$eval("#pay", (b) => b.textContent)) === "get the link · free", "free button");
+      await page.click("#pay");
+      await page.waitForSelector("#s-paid:not([hidden])", { timeout: 4000 });
+      const link = await page.$eval("#url", (e) => e.textContent);
+      assert(/bloom\.html#[\w-]+$/.test(link), "free link has no signature: " + link);
+      await page.goto(link);
+      await sleep(12000);
+      const r = await page.evaluate(() => ({ v: window.__verified, tag: !!document.querySelector("#preview-tag"), env: !!document.querySelector("#envelope") }));
+      assert(r.v === false && !r.tag, "no preview tag in testing mode");
+      assert(r.env, "envelope shown");
+    },
+  },
+  {
     name: "bloom-unpaid",
     url: () => "bloom.html#" + custom({ f: { rose: 5, daisy: 4 }, g: { chocolates: "l" } }, { m: "hi" }),
     waitMs: 9000,

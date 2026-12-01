@@ -21,7 +21,8 @@ export function memoryKV() {
   };
 }
 
-export async function startDev({ port = 8787, quiet = false } = {}) {
+export async function startDev({ port = 8787, quiet = false, freeLinks } = {}) {
+  if (freeLinks == null) freeLinks = /freeLinks:\s*true/.test(fs.readFileSync(path.join(ROOT, "js/config.js"), "utf8"));
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   const publicKey = Buffer.from(await crypto.subtle.exportKey("raw", pair.publicKey)).toString("base64url");
   const env = {
@@ -31,7 +32,7 @@ export async function startDev({ port = 8787, quiet = false } = {}) {
     ALLOWED_ORIGINS: "*",
     SITE_URL: "",
   };
-  const config = `window.FLORIST_CONFIG = ${JSON.stringify({ api: "/api", publicKey })};\n`;
+  const config = `window.FLORIST_CONFIG = ${JSON.stringify({ api: "/api", publicKey, freeLinks })};\n`;
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -68,7 +69,7 @@ export async function startDev({ port = 8787, quiet = false } = {}) {
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   const base = `http://localhost:${server.address().port}/`;
   env.SITE_URL = base;
-  if (!quiet) console.log(`ascii florist dev: ${base}  (demo payments, no money is taken)`);
+  if (!quiet) console.log(`ascii florist dev: ${base}  (${freeLinks ? "free links: testing mode" : "demo payments, no money is taken"})`);
   return { base, env, publicKey, close: () => new Promise((r) => server.close(r)) };
 }
 

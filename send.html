@@ -78,12 +78,13 @@
             <button class="btn primary" id="make" type="submit">get the link</button>
             <a class="btn" id="look" target="_blank" rel="noopener">see it as they will ↗</a>
           </div>
-          <p class="hint">Previewing is free. You pay once, then the link is yours to send.</p>
+          <p class="hint" id="buyhint">Previewing is free. You pay once, then the link is yours to send.</p>
         </div>
       </form>
     </main>
   </div>
 
+  <script src="js/config.js"></script>
   <script src="js/ascii-engine.js"></script>
   <script src="js/flora.js"></script>
   <script src="js/share.js"></script>
@@ -120,6 +121,10 @@
         document.querySelectorAll("[data-env]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.env === env)));
       }
       document.getElementById("price").textContent = ShopData.money(ShopData.READY[bouquet.id] || 0);
+      if ((window.FLORIST_CONFIG || {}).freeLinks) {
+        document.getElementById("make").textContent = "get the link · free";
+        document.getElementById("buyhint").textContent = "Free while we're testing.";
+      }
 
       const note = () => ({ to: form.to.value, m: m.value, from: form.from.value, env });
       const payload = () => S.encode(ShopData.quote(Object.assign({ b: bouquet.id }, note()), S.clampNote).item);

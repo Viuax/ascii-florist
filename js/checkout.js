@@ -62,37 +62,41 @@
     const item = S.decode(o.payload) || {};
     const note = S.clampNote(item);
     if (!engine) preview(item, S.hasNote(note) ? note : null);
-    if (o.status === "paid") {
-      const link = S.itemLink(o.payload, o.sig, location.href);
-      $("kicker").textContent = "sent ✓";
-      $("title").textContent = note.to ? "Flowers for " + note.to : "Your bouquet is ready";
-      $("url").textContent = link;
-      $("open").href = link;
-      $("share").hidden = !navigator.share;
-      $("share").onclick = () => navigator.share({ title: note.to ? "flowers for " + note.to : "flowers for you", url: link }).catch(() => {});
-      $("copy").onclick = async (e) => {
-        try {
-          await navigator.clipboard.writeText(link);
-        } catch (err) {
-          const r = document.createRange();
-          r.selectNodeContents($("url"));
-          getSelection().removeAllRanges();
-          getSelection().addRange(r);
-          document.execCommand("copy");
-        }
-        e.target.textContent = "copied ✓";
-      };
-      $("back").href = "shop.html";
-      $("back").textContent = "← shop";
-      show("s-paid");
-      return;
-    }
+    if (o.status === "paid") return showLink(o.payload, o.sig);
     $("title").textContent = "Waiting for payment";
     $("payagain").href = o.payUrl || "#";
     $("payagain").hidden = !o.payUrl;
     show("s-wait");
     if (++tries < 60) pollTimer = setTimeout(check, 2500);
     else $("waittext").classList.remove("wait");
+  }
+
+  function showLink(payload, sig) {
+    const note = S.clampNote(S.decode(payload) || {});
+    const link = S.itemLink(payload, sig, location.href);
+    $("kicker").textContent = "sent ✓";
+    $("title").textContent = note.to ? "Flowers for " + note.to : "Your bouquet is ready";
+    $("url").textContent = link;
+    $("open").href = link;
+    $("share").hidden = !navigator.share;
+    $("share").onclick = () => navigator.share({ title: note.to ? "flowers for " + note.to : "flowers for you", url: link }).catch(() => {});
+    $("copy").onclick = async (e) => {
+      try {
+        await navigator.clipboard.writeText(link);
+      } catch (err) {
+        const r = document.createRange();
+        r.selectNodeContents($("url"));
+        getSelection().removeAllRanges();
+        getSelection().addRange(r);
+        document.execCommand("copy");
+      }
+      e.target.textContent = "copied ✓";
+    };
+    $("back").href = "shop.html";
+    $("back").textContent = "← shop";
+    $("paidtext").textContent = sig ? "Paid, thank you. Here is your link. Send it any way you like." : "Here is your link. Send it any way you like.";
+    $("keephint").textContent = sig ? "Keep this link: it's the only copy. This page also shows it again for 90 days." : "Keep this link: it's the only copy.";
+    show("s-paid");
   }
 
   if (orderId) {
@@ -130,6 +134,13 @@
     $("n-from").textContent = note.from ? "— " + note.from : "";
   }
   $("pay").textContent = "pay " + D.money(q.total);
+  if (CFG.freeLinks) {
+    $("pay").textContent = "get the link · free";
+    $("payhint").textContent = "Free while we're testing (normally " + D.money(q.total) + ").";
+    show("s-review");
+    $("pay").addEventListener("click", () => showLink(payload, ""));
+    return;
+  }
   if (!CFG.api) {
     $("pay").disabled = true;
     $("payhint").textContent = "Payments are being set up. You can still preview it.";

@@ -10,7 +10,7 @@ const only = args.includes("--only") ? args[args.indexOf("--only") + 1] : null;
 const root = new URL("../../", import.meta.url);
 // Default: run against the local dev server (site + payment API with demo payments).
 const { startDev } = await import("../../worker/dev.mjs");
-const dev = process.env.SMOKE_BASE ? null : await startDev({ port: 0, quiet: true });
+const dev = process.env.SMOKE_BASE ? null : await startDev({ port: 0, quiet: true, freeLinks: false });
 const BASE = process.env.SMOKE_BASE || dev.base;
 const ctx = { base: BASE, publicKey: dev && dev.publicKey };
 const CHROME = process.env.CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
@@ -43,6 +43,13 @@ for (const c of cases) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: 2 });
+    if (c.free) {
+      // testing mode: serve a config with freeLinks on
+      await page.setRequestInterception(true);
+      page.on("request", (r) => r.url().endsWith("/js/config.js")
+        ? r.respond({ contentType: "text/javascript", body: 'window.FLORIST_CONFIG = { api: "", publicKey: "", freeLinks: true };' })
+        : r.continue());
+    }
     const label = `${c.name} @${size.name}`;
     try {
       await page.goto(new URL(typeof c.url === "function" ? await c.url(ctx) : c.url, BASE).href);

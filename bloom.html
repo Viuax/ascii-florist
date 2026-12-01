@@ -84,7 +84,7 @@
       window.__verified = null;
       S.verify(link.payload, link.sig, (window.FLORIST_CONFIG || {}).publicKey).then((ok) => {
         window.__verified = ok;
-        if (ok) return;
+        if (ok || (window.FLORIST_CONFIG || {}).freeLinks) return;
         const tag = document.createElement("div");
         tag.className = "preview-tag ascii-box";
         tag.id = "preview-tag";

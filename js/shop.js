@@ -312,7 +312,8 @@
     const total = D.money(stems ? p.total : 0);
     $("total").textContent = total;
     $("barTotal").textContent = total;
-    $("buy").textContent = $("barBuy").textContent = stems ? "get the link · " + total : "get the link";
+    const free = (window.FLORIST_CONFIG || {}).freeLinks;
+    $("buy").textContent = $("barBuy").textContent = stems ? "get the link · " + (free ? "free" : total) : "get the link";
     $("buy").disabled = $("barBuy").disabled = $("look").disabled = !stems;
     $("empty").hidden = !!stems;
     if (!flashTimer) $("hint").textContent = stems ? "" : "Add at least one flower to send it.";
@@ -351,6 +352,7 @@
     changed();
   });
 
+  if ((window.FLORIST_CONFIG || {}).freeLinks) $("freenote").textContent = " Right now sending is free too, while we test.";
   lastEnv = S.hasNote(S.clampNote(note)) ? note.env : "";
   render();
   window.__shop = { get spec() { return spec; }, get note() { return note; } };
