@@ -62,14 +62,43 @@
   }
   $("replay").addEventListener("click", () => engine.replay());
 
+  // ---------- saved designs (this browser only) ----------
+  const SAVED = "florist.saved", MAX_SAVED = 24;
+  const saved = {
+    list() {
+      try {
+        const v = JSON.parse(localStorage.getItem(SAVED) || "[]");
+        return Array.isArray(v) ? v : [];
+      } catch (e) {
+        return [];
+      }
+    },
+    set(v) {
+      try {
+        localStorage.setItem(SAVED, JSON.stringify(v));
+        return true;
+      } catch (e) {
+        return false;
+      }
+    },
+  };
+  // "6 Rose, 3 Peony + Teddy bear"
+  function designName(s) {
+    const top = Object.entries(s.f).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id, q]) => q + " " + D.FLOWER[id].name);
+    const plush = D.GIFTS.find((g) => g.group === "plush" && s.g[g.id]);
+    const other = Object.keys(s.f).length > 2 ? " …" : "";
+    return top.join(", ") + other + (plush ? " + " + plush.name : "");
+  }
+
   // ---------- product cards ----------
   const portraits = new Map();
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       const card = e.target, key = card.dataset.kind + ":" + card.dataset.id;
       if (e.isIntersecting && !portraits.has(key)) {
+        const entry = card.dataset.kind === "saved" && saved.list().find((x) => x.id === card.dataset.id);
         portraits.set(key, AsciiBloom.create(card.querySelector("canvas"), {
-          bouquet: Compose.portrait(card.dataset.kind, card.dataset.id),
+          bouquet: entry ? Compose.bouquet(entry.spec) : Compose.portrait(card.dataset.kind, card.dataset.id),
           speed: 0.45, glow: 0.7, stars: false, padding: 4, startDelay: 0.1,
         }));
       } else if (!e.isIntersecting && portraits.has(key)) {
@@ -215,6 +244,59 @@
   );
   countNote();
 
+  function renderSaved() {
+    const list = saved.list(), grid = $("saved");
+    grid.querySelectorAll(".item").forEach((el) => {
+      const key = "saved:" + el.dataset.id;
+      if (portraits.has(key)) portraits.get(key).destroy();
+      portraits.delete(key);
+      io.unobserve(el);
+    });
+    grid.innerHTML = "";
+    for (const e of list) {
+      const s = D.normalizeSpec(e.spec);
+      const when = new Date(e.at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      const el = card("saved", { id: e.id, name: e.name, blurb: when + " · " + D.money(D.priceSpec(s).total) },
+        '<div class="row"><button class="btn" type="button" data-act="open">open</button><button class="btn quiet" type="button" data-act="remove">remove</button></div>');
+      grid.append(el);
+    }
+    $("nosaved").hidden = list.length > 0;
+    $("t-saved").textContent = list.length ? `saved (${list.length})` : "saved";
+  }
+  $("saved").addEventListener("click", (ev) => {
+    const el = ev.target.closest(".item"), act = ev.target.closest("[data-act]");
+    if (!el || !act) return;
+    const list = saved.list(), entry = list.find((x) => x.id === el.dataset.id);
+    if (!entry) return renderSaved();
+    if (act.dataset.act === "remove") {
+      saved.set(list.filter((x) => x !== entry));
+      renderSaved();
+      return;
+    }
+    spec = D.normalizeSpec(entry.spec);
+    const n = S.clampNote(entry.note);
+    note = { to: n.to, m: n.m, from: n.from, env: n.env };
+    form.to.value = note.to;
+    m.value = note.m;
+    form.from.value = note.from;
+    countNote();
+    changed();
+    scrollTo({ top: 0, behavior: "smooth" });
+    flash("Opened “" + entry.name + "”.");
+  });
+  function saveDesign() {
+    if (!D.stemCount(spec)) return;
+    const list = saved.list();
+    const same = list.find((x) => JSON.stringify(x.spec) === JSON.stringify(spec) && JSON.stringify(x.note) === JSON.stringify(note));
+    if (same) return flash("Already saved, under saved.");
+    list.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: designName(spec), spec, note: Object.assign({}, note), at: Date.now() });
+    if (!saved.set(list.slice(0, MAX_SAVED))) return flash("Couldn't save in this browser.");
+    renderSaved();
+    flash(list.length > MAX_SAVED ? `Saved ✓ (only the newest ${MAX_SAVED} are kept).` : "Saved ✓ Find it under saved.");
+  }
+  $("save").addEventListener("click", saveDesign);
+  $("barSave").addEventListener("click", saveDesign);
+
   // ---------- tabs ----------
   const tabs = Array.from(document.querySelectorAll(".tab"));
   function selectTab(t, focus) {
@@ -329,7 +411,7 @@
     $("barTotal").textContent = total;
     const free = (window.FLORIST_CONFIG || {}).freeLinks;
     $("buy").textContent = $("barBuy").textContent = stems ? "get the link · " + (free ? "free" : total) : "get the link";
-    $("buy").disabled = $("barBuy").disabled = $("look").disabled = !stems;
+    $("buy").disabled = $("barBuy").disabled = $("look").disabled = $("save").disabled = $("barSave").disabled = !stems;
     $("empty").hidden = !!stems;
     if (!flashTimer) $("hint").textContent = stems ? "" : "Add at least one flower to send it.";
     flashTimer = 0;
@@ -369,6 +451,7 @@
 
   if ((window.FLORIST_CONFIG || {}).freeLinks) $("freenote").textContent = " Right now sending is free too, while we test.";
   lastEnv = S.hasNote(S.clampNote(note)) ? note.env : "";
+  renderSaved();
   render();
   window.__shop = { get spec() { return spec; }, get note() { return note; } };
 })();

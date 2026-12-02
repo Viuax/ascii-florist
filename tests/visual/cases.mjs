@@ -65,6 +65,36 @@ export const cases = [
     },
   },
   {
+    name: "shop-save",
+    url: "shop.html",
+    waitMs: 1500,
+    lit: false,
+    check: async (page) => {
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await sleep(800);
+      assert(await page.$eval("#save", (b) => b.disabled), "save disabled with no flowers");
+      for (let i = 0; i < 3; i++) await tap(page, '[data-kind="flower"][data-id="rose"] [data-act="inc"]');
+      await tap(page, "#t-gifts");
+      await tap(page, '[data-kind="gift"][data-id="teddy"] [data-variant="l"]');
+      await tap(page, "#save");
+      await page.reload();
+      await sleep(800);
+      assert((await page.$eval("#t-saved", (e) => e.textContent)).includes("(1)"), "saved tab shows 1");
+      await tap(page, "#reset");
+      assert((await page.$eval('[data-id="rose"] output', (e) => e.textContent)) === "0", "reset");
+      await tap(page, "#t-saved");
+      const name = await page.$eval('[data-kind="saved"] h3', (e) => e.textContent);
+      assert(name === "3 Rose + Teddy bear", "saved name: " + name);
+      await tap(page, '[data-kind="saved"] [data-act="open"]');
+      assert((await page.$eval('[data-id="rose"] output', (e) => e.textContent)) === "3", "opened design restores roses");
+      assert(await page.evaluate(() => __shop.spec.g.teddy === "l"), "opened design restores the teddy");
+      await tap(page, "#t-saved");
+      await tap(page, '[data-kind="saved"] [data-act="remove"]');
+      assert((await page.$eval("#t-saved", (e) => e.textContent)) === "saved", "removed");
+    },
+  },
+  {
     name: "checkout-flow",
     url: () => "checkout.html#" + custom({ f: { tulip: 5, eucalyptus: 2 }, g: { banner: "bday" } }, { to: "Ana", m: "happy day" }),
     waitMs: 1500,

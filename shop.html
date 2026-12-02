@@ -28,6 +28,7 @@
         <ul class="lines" id="lines"></ul>
         <div class="total"><span class="label">total</span><strong id="total">₮0</strong></div>
         <div class="actions">
+          <button class="btn" id="save" type="button">save</button>
           <button class="btn" id="look" type="button">see it as they will ↗</button>
           <button class="btn primary" id="buy" type="button">get the link</button>
         </div>
@@ -48,6 +49,7 @@
         <button class="tab" role="tab" id="t-wrap" aria-controls="p-wrap" aria-selected="false" type="button">wrap &amp; ribbon</button>
         <button class="tab" role="tab" id="t-gifts" aria-controls="p-gifts" aria-selected="false" type="button">gifts</button>
         <button class="tab" role="tab" id="t-card" aria-controls="p-card" aria-selected="false" type="button">card</button>
+        <button class="tab" role="tab" id="t-saved" aria-controls="p-saved" aria-selected="false" type="button">saved</button>
       </div>
 
       <section class="tabpanel" id="p-flowers" role="tabpanel" aria-labelledby="t-flowers">
@@ -67,6 +69,12 @@
       <section class="tabpanel" id="p-gifts" role="tabpanel" aria-labelledby="t-gifts" hidden>
         <p class="sub">They sit together beside the bouquet when it opens.</p>
         <div id="gifts"></div>
+      </section>
+
+      <section class="tabpanel" id="p-saved" role="tabpanel" aria-labelledby="t-saved" hidden>
+        <p class="sub">Bouquets you saved, kept in this browser on this device.</p>
+        <p class="hint" id="nosaved">Nothing saved yet. Build a bouquet and tap [ save ].</p>
+        <div class="grid" id="saved"></div>
       </section>
 
       <section class="tabpanel" id="p-card" role="tabpanel" aria-labelledby="t-card" hidden>
@@ -99,7 +107,7 @@
 
   <div class="bar" id="bar">
     <div><span class="label">total</span> <strong id="barTotal">₮0</strong></div>
-    <button class="btn primary" id="barBuy" type="button">get the link</button>
+    <div><button class="btn" id="barSave" type="button">save</button><button class="btn primary" id="barBuy" type="button">get the link</button></div>
   </div>
 
   <script src="js/config.js"></script>
