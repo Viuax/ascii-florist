@@ -7,6 +7,22 @@ Send a bouquet made of ASCII characters, with a note in an envelope. Pick a read
 - `npm run smoke`: browser smoke tests (needs Google Chrome; starts its own dev server)
 - `npm run keygen`: make the link-signing key pair
 
+## Short links (do this first)
+
+Links people send look like `https://ascii-florist-pay.<you>.workers.dev/x7k2pq` and show a preview card in Instagram. Until this is set up, links still work but are long (`bloom.html?d=…`).
+
+1. Make a free Cloudflare account at dash.cloudflare.com.
+2. In this folder: `cd worker && npx wrangler login`
+3. `npx wrangler kv namespace create ORDERS` and paste the printed id into `worker/wrangler.toml`.
+4. `cd .. && npm run keygen`, then follow its two steps (the private key goes to `npx wrangler secret put PRIVATE_KEY`, the public key into `js/config.js`).
+5. `cd worker && npx wrangler deploy`. It prints your Worker URL.
+6. Put that URL in `worker/wrangler.toml` as `PUBLIC_URL`, run `npx wrangler deploy` again, and put the same URL in `js/config.js` as `api`.
+7. Commit and push. Short links are live.
+
+`FREE_LINKS = "1"` in `wrangler.toml` matches `freeLinks: true` in `js/config.js` (free testing mode). Turn both off when you start charging.
+
+`og-bouquet.png` (the preview card picture) is made by `node tests/visual/og.mjs`.
+
 ## Payments
 
 Paid links are signed by a small Cloudflare Worker (`worker/`); the recipient page checks the signature and shows unpaid links as a "preview". To go live:
