@@ -8,7 +8,8 @@ const D = globalThis.ShopData;
 const S = globalThis.FlowerShare;
 
 test("catalog_shape", () => {
-  assert.equal(D.FLOWERS.length, 21);
+  assert.equal(D.FLOWERS.length, 26);
+  for (const id of ["sweet-pea", "freesia", "poppy", "cosmos", "gardenia", "ranunculus"]) assert.ok(D.FLOWER[id], id);
   const cats = new Set(D.CATEGORIES.map((c) => c.id));
   const ids = new Set();
   for (const f of D.FLOWERS) {

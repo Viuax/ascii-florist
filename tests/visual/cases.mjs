@@ -32,7 +32,7 @@ export const cases = [
       await page.reload();
       await sleep(1500);
       const cards = await page.$$eval('[data-kind="flower"]', (e) => e.length);
-      assert(cards === 21, "21 flower cards, got " + cards);
+      assert(cards === 26, "26 flower cards, got " + cards);
       assert(await page.$eval("#buy", (b) => b.disabled), "buy disabled with no flowers");
       for (let i = 0; i < 3; i++) await tap(page, '[data-kind="flower"][data-id="rose"] [data-act="inc"]');
       await tap(page, '[data-kind="flower"][data-id="daisy"] canvas');

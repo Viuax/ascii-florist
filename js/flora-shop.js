@@ -168,6 +168,29 @@
     ],
     center: { r: 0, col: [0, 0, 0], col2: [0, 0, 0] },
   };
+  // ranunculus: many thin cupped petals in tight rings around a green eye
+  const RANUNCULUS = {
+    layers: [12, 11, 11, 10, 9, 8, 7].map((n, i) => ({
+      n, len: 1 - i * 0.13, wid: 0.62 - i * 0.04, shape: "round", off: i % 2 ? 0.5 : 0, dim: i * 0.03,
+      cols: [[214 - i * 6, 86, 60], [246 - i * 4, 136 - i * 4, 104], [255, 196 - i * 6, 168]],
+    })),
+    center: { r: 0.12, col: [168, 196, 96], col2: [110, 140, 60] },
+  };
+  const POPPY = {
+    layers: [
+      { n: 4, len: 1, wid: 1.25, shape: "frill", cols: [[150, 16, 18], [226, 44, 34], [250, 94, 64]] },
+      { n: 4, len: 0.82, wid: 1.1, shape: "frill", off: 0.5, cols: [[140, 14, 16], [214, 38, 30], [244, 80, 56]], dim: 0.08 },
+    ],
+    center: { r: 0.24, col: [70, 60, 72], col2: [34, 28, 36], tex: "dots", dot: "rgba(170,180,120,0.95)" },
+  };
+  const COSMOS = {
+    layers: [{ n: 8, len: 1, wid: 0.48, shape: "frill", cols: [[214, 110, 160], [242, 156, 196], [252, 196, 222]] }],
+    center: { r: 0.2, col: [252, 200, 60], col2: [210, 140, 20], tex: "dots", dot: "rgba(255,236,140,0.9)" },
+  };
+  const FREESIA_FACE = {
+    layers: [{ n: 6, len: 1, wid: 0.62, shape: "round", cols: [[230, 170, 40], [252, 212, 80], [255, 236, 150]] }],
+    center: { r: 0.22, col: [244, 186, 40], col2: [214, 140, 20] },
+  };
   const PEONY_GUARD = {
     layers: [{ n: 7, len: 1, wid: 0.66, shape: "frill", cols: [[200, 110, 134], [242, 176, 192], [252, 220, 228]] }],
     center: { r: 0, col: [0, 0, 0], col2: [0, 0, 0] },
@@ -178,13 +201,18 @@
     red: { deep: [64, 0, 10], mid: [176, 18, 36], lip: [250, 92, 102] },
     coral: { deep: [140, 44, 24], mid: [240, 118, 86], lip: [255, 196, 168] },
     blush: { deep: [150, 64, 86], mid: [236, 156, 176], lip: [252, 216, 224] },
+    cream: { deep: [176, 170, 140], mid: [244, 240, 222], lip: [255, 255, 248] },
+  };
+  const GARDENIA_GUARD = {
+    layers: [{ n: 6, len: 1, wid: 0.7, shape: "round", cols: [[196, 196, 170], [246, 244, 230], [255, 255, 250]] }],
+    center: { r: 0, col: [0, 0, 0], col2: [0, 0, 0] },
   };
   const roseKind = (col, extra) => ({
-    parts: (rng) => ({ petals: F.rosePetals(rng), guard: extra ? radialParts(PEONY_GUARD)(rng) : null }),
+    parts: (rng) => ({ petals: F.rosePetals(rng), guard: extra ? radialParts(extra)(rng) : null }),
     draw(P, h) {
-      if (extra) radialDraw(PEONY_GUARD)(P, Object.assign({}, h, { p: h.p.guard, t: h.t - 0.02 }));
+      if (extra) radialDraw(extra)(P, Object.assign({}, h, { p: h.p.guard, t: h.t - 0.02 }));
       F.rose(P, { x: h.x, y: h.y, R: h.R * (extra ? 0.74 : 1), tilt: h.tilt, rot: h.rot, t: h.t, col: ROSE_COLS[col], petals: h.p.petals });
-      if (col === "coral") {
+      if (false) {
         // ranunculus: a small green eye
         P.detail(() => {
           const T = plane(h), q = T(0, 0);
@@ -544,10 +572,93 @@
     },
   };
 
+  // ---------- freesia: golden trumpets along an arching stem ----------
+  const freesiaKind = {
+    parts: (rng) => ({ n: 5 + Math.floor(rng() * 2), flip: rng() < 0.5 ? -1 : 1, faces: Array.from({ length: 7 }, () => radialParts(FREESIA_FACE)(rng)) }),
+    draw(P, h) {
+      const ctx = P.ctx, R = h.R, p = h.p;
+      const sx = Math.abs(Math.cos(h.dir)) > 0.3 && h.tilt > 0.2 ? Math.sign(Math.cos(h.dir)) : p.flip;
+      const p0 = { x: h.x - sx * R * 0.5, y: h.y + R * 0.9 }, c = { x: h.x - sx * R * 0.3, y: h.y - R * 0.3 }, p1 = { x: h.x + sx * R * 1.1, y: h.y - R * 0.25 };
+      const B = (u) => ({ x: (1 - u) * (1 - u) * p0.x + 2 * u * (1 - u) * c.x + u * u * p1.x, y: (1 - u) * (1 - u) * p0.y + 2 * u * (1 - u) * c.y + u * u * p1.y });
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.quadraticCurveTo(c.x, c.y, p1.x, p1.y);
+      P.stroke(rgb(104, 140, 70), [p0.x, p0.y, h.t, p1.x, p1.y, h.t + 0.06], Math.max(3, R * 0.05));
+      for (let i = 0; i < p.n; i++) {
+        const u = 0.4 + (0.6 * i) / (p.n - 1), q = B(u), last = i >= p.n - 2;
+        const r = R * (last ? 0.16 : 0.36 - i * 0.03);
+        const top = { x: q.x + sx * r * 0.2, y: q.y - r * 1.3 };
+        ctx.beginPath();
+        ctx.moveTo(q.x, q.y);
+        ctx.quadraticCurveTo(q.x - sx * r * 0.1, q.y - r * 0.7, top.x, top.y);
+        P.stroke(rgb(236, 200, 90), h.t + 0.05, Math.max(2, r * 0.35));
+        if (last) {
+          ctx.beginPath();
+          ctx.ellipse(top.x, top.y, r * 0.55, r * 0.9, sx * 0.3, 0, TAU);
+          P.fill(rgb(206, 214, 110), h.t + 0.08);
+        } else radialDraw(FREESIA_FACE)(P, { x: top.x, y: top.y, R: r, tilt: 0.5, dir: -Math.PI / 2, t: h.t + 0.07 + i * 0.01, p: p.faces[i] });
+      }
+    },
+  };
+
+  // ---------- sweet pea: ruffled pastel florets up a short stem ----------
+  const PEA_COLS = [[244, 168, 196], [206, 176, 236], [250, 246, 240], [248, 170, 150]];
+  const sweetPeaKind = {
+    parts: (rng) => ({ col: PEA_COLS[Math.floor(rng() * PEA_COLS.length)], n: 3 + (rng() < 0.5 ? 1 : 0), flip: rng() < 0.5 ? -1 : 1, ph: rng() * 6 }),
+    draw(P, h) {
+      const ctx = P.ctx, R = h.R, p = h.p, c = p.col;
+      ctx.beginPath();
+      ctx.moveTo(h.x, h.y + R * 1.0);
+      ctx.quadraticCurveTo(h.x + p.flip * R * 0.2, h.y, h.x - p.flip * R * 0.1, h.y - R * 0.9);
+      P.stroke(rgb(110, 150, 80), h.t, Math.max(3, R * 0.04));
+      for (let i = 0; i < p.n; i++) {
+        const side = i % 2 ? 1 : -1, r = R * (0.42 - i * 0.05);
+        const x = h.x + side * p.flip * R * 0.28, y = h.y + R * 0.55 - i * R * 0.5;
+        // the big ruffled standard petal
+        const pts = [];
+        for (let k = 0; k <= 30; k++) {
+          const a = Math.PI * 1.05 + (k / 30) * Math.PI * 0.9;
+          const rr = r * (1 + 0.08 * Math.sin(k * 1.9 + p.ph + i));
+          pts.push({ x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr * 0.9 });
+        }
+        pts.push({ x: x + r * 0.15, y: y + r * 0.2 }, { x: x - r * 0.15, y: y + r * 0.2 });
+        path(ctx, pts);
+        P.fill(lin(x, y - r, x, y + r * 0.2, [[0, shade(c, 1.05)], [0.7, shade(c, 0.95)], [1, shade(c, 0.75)]]), h.t + i * 0.02);
+        P.detail(() => {
+          path(ctx, pts);
+          ctx.strokeStyle = "rgba(0,0,0,0.45)";
+          ctx.lineWidth = Math.max(1.2, r * 0.04);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(255,255,255,0.35)";
+          for (const a of [-0.5, 0, 0.5]) {
+            ctx.beginPath();
+            ctx.moveTo(x, y);
+            ctx.lineTo(x + Math.sin(a) * r * 0.8, y - Math.cos(a) * r * 0.75);
+            ctx.stroke();
+          }
+        });
+        // two wing petals and the keel
+        for (const s of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(x + s * r * 0.32, y + r * 0.22, r * 0.34, r * 0.26, s * 0.5, 0, TAU);
+          P.fill(shade(c, 0.85), h.t + i * 0.02 + 0.02);
+        }
+        ctx.beginPath();
+        ctx.ellipse(x, y + r * 0.34, r * 0.14, r * 0.2, 0, 0, TAU);
+        P.fill(shade(c, 0.7), h.t + i * 0.02 + 0.03);
+      }
+    },
+  };
+
   const KINDS = {
     rose: roseKind("red"),
-    peony: roseKind("blush", true),
-    ranunculus: roseKind("coral"),
+    peony: roseKind("blush", PEONY_GUARD),
+    ranunculus: radial(RANUNCULUS),
+    gardenia: roseKind("cream", GARDENIA_GUARD),
+    poppy: radial(POPPY),
+    cosmos: radial(COSMOS),
+    freesia: freesiaKind,
+    "sweet-pea": sweetPeaKind,
     carnation: radial(CARNATION),
     tulip: tulipKind,
     sunflower: radial(SUNFLOWER),
