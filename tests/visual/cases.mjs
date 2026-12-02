@@ -79,7 +79,7 @@ export const cases = [
       await Promise.all([page.waitForNavigation(), page.click("#pay")]);
       await page.waitForSelector("#s-paid:not([hidden])", { timeout: 8000 });
       const link = await page.$eval("#url", (e) => e.textContent);
-      assert(/bloom\.html#[\w-]+\.[\w-]+$/.test(link), "signed link " + link);
+      assert(/bloom\.html\?d=[\w-]+\.[\w-]+$/.test(link), "signed link " + link);
       await page.goto(link);
       await sleep(11000);
       const r = await page.evaluate(() => ({ v: window.__verified, tag: !!document.querySelector("#preview-tag"), env: !!document.querySelector("#envelope"), occ: document.querySelector("#occasion")?.textContent }));
@@ -100,7 +100,7 @@ export const cases = [
       await page.click("#pay");
       await page.waitForSelector("#s-paid:not([hidden])", { timeout: 4000 });
       const link = await page.$eval("#url", (e) => e.textContent);
-      assert(/bloom\.html#[\w-]+$/.test(link), "free link has no signature: " + link);
+      assert(/bloom\.html\?d=[\w-]+$/.test(link), "free link has no signature: " + link);
       await page.goto(link);
       await sleep(12000);
       const r = await page.evaluate(() => ({ v: window.__verified, tag: !!document.querySelector("#preview-tag"), env: !!document.querySelector("#envelope") }));
@@ -115,6 +115,34 @@ export const cases = [
     check: async (page) => {
       const r = await page.evaluate(() => ({ v: window.__verified, tag: !!document.querySelector("#preview-tag") }));
       assert(r.v === false && r.tag, "unpaid custom link shows the preview tag");
+    },
+  },
+  {
+    name: "bloom-short",
+    url: async (ctx) => {
+      const api = ctx.base + "api";
+      const o = await (await fetch(api + "/orders", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ payload: custom({ f: { rose: 4 }, g: { teddy: "s" } }, { to: "Ana", m: "hi" }) }) })).json();
+      await fetch(api + "/orders/" + o.id + "/demo-pay", { method: "POST" });
+      const got = await (await fetch(api + "/orders/" + o.id)).json();
+      return "bloom.html?k=" + got.code;
+    },
+    waitMs: 12000,
+    check: async (page) => {
+      const r = await page.evaluate(() => ({ id: window.__bouquetId, v: window.__verified, env: !!document.querySelector("#envelope") }));
+      assert(r.id === "custom", "short link opens the custom bouquet, got " + r.id);
+      assert(r.v === true, "short link carries the signature");
+      assert(r.env, "envelope shown");
+    },
+  },
+  {
+    name: "bloom-missing",
+    url: "bloom.html?k=zzzzzz",
+    waitMs: 2500,
+    lit: false,
+    check: async (page) => {
+      const r = await page.evaluate(() => ({ id: window.__bouquetId, msg: document.querySelector("#missing")?.textContent || "" }));
+      assert(r.msg.includes("doesn't exist"), "missing message: " + r.msg);
+      assert(r.id === undefined, "no fallback bouquet for a missing link");
     },
   },
   {

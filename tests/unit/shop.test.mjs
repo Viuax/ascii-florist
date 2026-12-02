@@ -90,8 +90,14 @@ test("parse_item_link", () => {
   assert.equal(legacy.note.m, "x");
   assert.equal(legacy.sig, "");
   assert.equal(S.parseLink("%%%", ""), null);
-  assert.equal(S.itemLink("P", "Q", "https://a.b/x/shop.html"), "https://a.b/x/bloom.html#P.Q");
-  assert.equal(S.itemLink("P", "", "https://a.b/x/shop.html"), "https://a.b/x/bloom.html#P");
+  // links handed out never contain "#" (Instagram turns it into a hashtag)
+  assert.equal(S.itemLink("P", "Q", "https://a.b/x/shop.html"), "https://a.b/x/bloom.html?d=P.Q");
+  assert.equal(S.itemLink("P", "", "https://a.b/x/shop.html#old"), "https://a.b/x/bloom.html?d=P");
+  const viaQuery = S.parseLink("", "?d=" + payload + ".sig1");
+  assert.equal(viaQuery.sig, "sig1");
+  assert.deepEqual(viaQuery.item.c, { f: { rose: 2 } });
+  assert.equal(viaQuery.note.to, "A");
+  assert.deepEqual(S.parseLink("", "?k=abc234"), { code: "abc234" });
 });
 
 test("compose_layout", async () => {

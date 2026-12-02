@@ -34,7 +34,7 @@ export async function litRatio(page, selector = "canvas") {
   });
 }
 
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars"] });
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ["--hide-scrollbars"], dumpio: !!process.env.SMOKE_DEBUG });
 let failed = 0;
 for (const c of cases) {
   if (only && c.name !== only) continue;
@@ -66,6 +66,7 @@ for (const c of cases) {
     } catch (e) {
       failed++;
       console.log("FAIL", label, "-", e.message);
+      if (process.env.SMOKE_DEBUG) console.log(e.stack);
     }
     if (shot) await page.screenshot({ path: new URL(`${c.name}-${size.name}.png`, outDir).pathname });
     await page.close();

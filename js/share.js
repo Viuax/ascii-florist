@@ -71,29 +71,33 @@
   /*
    * Item links (shop). The whole item, {b: readyId} or {c: spec} plus the
    * note fields, travels in the hash. A paid link carries a signature:
-   *   bloom.html#<payload>.<sig>   signed (sent)
-   *   bloom.html#<payload>         preview
-   * Legacy bloom.html?b=<id>#<note> links still read, as previews.
+   *   <short link>/<code>          what people send (bloom.html?k=<code>)
+   *   bloom.html?d=<payload>.<sig> signed, without a short link
+   *   bloom.html?d=<payload>       preview
+   * Older bloom.html#<payload> and bloom.html?b=<id>#<note> links still read.
    */
   const isItem = (o) => !!(o && (typeof o.b === "string" || (o.c && typeof o.c === "object")));
 
+  // Never puts data after "#": Instagram turns that into a hashtag.
   function itemLink(payload, sig, baseHref) {
     const url = new URL("bloom.html", baseHref || location.href);
-    url.search = "";
-    url.hash = sig ? payload + "." + sig : payload;
+    url.hash = "";
+    url.search = "?d=" + (sig ? payload + "." + sig : payload);
     return url.toString();
   }
 
-  // -> {item, note, payload, sig} or null
+  // -> {item, note, payload, sig}, {code} for a short link, or null
   function parseLink(hash, search) {
-    const h = String(hash || "").replace(/^#/, "");
+    const q = new URLSearchParams(search || "");
+    if (q.get("k")) return { code: q.get("k") };
+    const h = q.get("d") != null ? q.get("d") : String(hash || "").replace(/^#/, "");
     const [payload, sig] = h.split(".");
     const obj = decode(payload);
     if (isItem(obj)) {
       const note = clampNote(obj);
       return { item: obj, note: hasNote(note) ? note : null, payload, sig: sig || "" };
     }
-    const b = new URLSearchParams(search || "").get("b");
+    const b = q.get("b");
     if (b) return { item: { b }, note: readNote(h), payload: "", sig: "" };
     return null;
   }

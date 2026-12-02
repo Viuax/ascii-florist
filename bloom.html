@@ -51,6 +51,9 @@
     }
     .preview-tag .label { color: var(--accent); }
     .preview-tag .btn { min-height: 36px; font-size: 12px; padding: 0; }
+    .notice { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .notice > div { max-width: 26em; padding: 24px; text-align: center; }
+    .notice p { margin: 0 0 10px; }
   </style>
 </head>
 <body>
@@ -76,7 +79,35 @@
   <script>
     (function () {
       const S = FlowerShare;
-      const link = S.parseLink(location.hash, location.search) || { item: { b: "" }, note: null, payload: "", sig: "" };
+      const CFG = window.FLORIST_CONFIG || {};
+      const first = S.parseLink(location.hash, location.search);
+
+      function notice(id, html) {
+        const el = document.createElement("div");
+        el.className = "notice";
+        el.id = id;
+        el.innerHTML = '<div class="ascii-box">' + html + "</div>";
+        document.body.append(el);
+        return el;
+      }
+
+      // Short link: fetch the bouquet by its code first.
+      if (first && first.code) {
+        const failed = () => notice("failed", "<p>We couldn't load your flowers.</p>" + '<button class="btn" type="button">try again</button>')
+          .querySelector("button").addEventListener("click", () => location.reload());
+        if (!CFG.api) return failed();
+        fetch(String(CFG.api).replace(/\/$/, "") + "/links/" + encodeURIComponent(first.code))
+          .then((r) => {
+            if (r.status === 404) return notice("missing", "<p>This link doesn't exist, or it has expired.</p>" + '<a class="btn" href="shop.html">make your own →</a>');
+            if (!r.ok) return failed();
+            return r.json().then((d) => show(S.parseLink("", "?d=" + d.payload + (d.sig ? "." + d.sig : ""))));
+          })
+          .catch(failed);
+        return;
+      }
+      show(first || { item: { b: "" }, note: null, payload: "", sig: "" });
+
+      function show(link) {
       const item = link.item;
       const bouquet = item.c ? Compose.bouquet(item.c) : Catalog.get(item.b);
       window.__bouquetId = bouquet.id;
@@ -86,7 +117,7 @@
       window.__verified = null;
       S.verify(link.payload, link.sig, (window.FLORIST_CONFIG || {}).publicKey).then((ok) => {
         window.__verified = ok;
-        if (ok || (window.FLORIST_CONFIG || {}).freeLinks) return;
+        if (ok || CFG.freeLinks) return;
         const tag = document.createElement("div");
         tag.className = "preview-tag ascii-box";
         tag.id = "preview-tag";
@@ -144,6 +175,7 @@
           engine.setFocus(button ? { x: anchor.x, y: anchor.y, r: anchor.w * 0.8 } : null);
         }, 250);
       });
+      }
     })();
   </script>
 </body>
