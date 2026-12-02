@@ -130,7 +130,20 @@ test("compose_layout", async () => {
   const S1 = C.bouquet({ f: { rose: 1 }, g: { teddy: "l", perfume: "1", candle: "rose", balloon: "red", bag: "1" } });
   const sc = S1.build(mulberry32(S1.seed));
   assert.equal(sc.gifts.plan.plush.kind, "teddy");
-  assert.ok(sc.gifts.plan.plush.x > 900, "plush sits on the right, behind the bouquet edge");
+  assert.ok(sc.gifts.plan.plush.x > 900, "plush sits on the right of the bouquet");
+  // drawn after the wrap's front so a hat box can't cover it
+  const order = [];
+  const F = globalThis.Flora, keep = { plush: F.plush, wrapStyle: F.wrapStyle };
+  F.plush = () => order.push("plush");
+  F.wrapStyle = (P, w, part) => order.push("wrap-" + part);
+  try {
+    const box = C.bouquet({ f: { rose: 3 }, w: "black", g: { teddy: "l" } });
+    const ctx = new Proxy({}, { get: () => () => ({ addColorStop() {} }), set: () => true });
+    box.draw({ ctx, fill() {}, stroke() {}, detail() {} }, box.build(mulberry32(box.seed)));
+  } finally {
+    Object.assign(F, keep);
+  }
+  assert.ok(order.indexOf("plush") > order.indexOf("wrap-front"), "plush drawn after the wrap front: " + order.join(","));
   assert.equal(sc.gifts.plan.front[0].kind, "perfume", "first gift in the lap");
   assert.ok(Math.abs(sc.gifts.plan.front[0].x - sc.gifts.plan.plush.x) < 0.2 * sc.gifts.plan.plush.h, "lap gift held by the plush");
   for (const it of sc.gifts.plan.front.concat(sc.gifts.plan.back)) assert.ok(it.x > 700 && it.x < S1.width, "gift inside the frame " + it.kind);

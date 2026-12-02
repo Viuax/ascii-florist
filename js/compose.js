@@ -35,7 +35,7 @@
     const out = { back: [], plush: null, front: [], balloon: null, right: 1000 };
     const ext = (x) => (out.right = Math.max(out.right, x));
     const pid = D.GIFTS.find((x) => x.group === "plush" && g[x.id]);
-    const H = pid ? PLUSH_H[g[pid.id]] : 0, px = 800 + 0.24 * H;
+    const H = pid ? PLUSH_H[g[pid.id]] : 0, px = 850 + 0.24 * H;
     if (pid) {
       out.plush = { kind: pid.id, x: px, y: 1245, h: H, t: 0.74 };
       ext(px + 0.44 * H);
@@ -234,7 +234,6 @@
       else F[it.kind](P, it);
     };
     plan.back.forEach(item);
-    if (plan.plush) F.plush(P, plan.plush);
     const boxed = S.wrap && S.wrap.style === "box";
     if (!boxed) for (const s of S.low) {
       ctx.beginPath();
@@ -263,6 +262,8 @@
     if (S.ribbon) F.bow(P, S.ribbon);
     if (S.gifts.pearls) S.gifts.pearls.forEach((p) => F.pearl(P, p));
     if (S.gifts.butterfly) F.butterfly(P, S.gifts.butterfly);
+    // the plush sits in front of the wrap (a hat box or wide paper must never hide it)
+    if (plan.plush) F.plush(P, plan.plush);
     if (plan.balloon) F.balloon(P, plan.balloon);
     plan.front.forEach(item);
   }
