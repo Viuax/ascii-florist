@@ -62,7 +62,7 @@
     const item = S.decode(o.payload) || {};
     const note = S.clampNote(item);
     if (!engine) preview(item, S.hasNote(note) ? note : null);
-    if (o.status === "paid") return showLink(o.payload, o.sig);
+    if (o.status === "paid") return showLink(o.url || S.itemLink(o.payload, o.sig, location.href), item, true);
     $("title").textContent = "Waiting for payment";
     $("payagain").href = o.payUrl || "#";
     $("payagain").hidden = !o.payUrl;
@@ -71,9 +71,8 @@
     else $("waittext").classList.remove("wait");
   }
 
-  function showLink(payload, sig) {
-    const note = S.clampNote(S.decode(payload) || {});
-    const link = S.itemLink(payload, sig, location.href);
+  function showLink(link, item, paid) {
+    const note = S.clampNote(item || {});
     $("kicker").textContent = "sent ✓";
     $("title").textContent = note.to ? "Flowers for " + note.to : "Your bouquet is ready";
     $("url").textContent = link;
@@ -94,8 +93,8 @@
     };
     $("back").href = "shop.html";
     $("back").textContent = "← shop";
-    $("paidtext").textContent = sig ? "Paid, thank you. Here is your link. Send it any way you like." : "Here is your link. Send it any way you like.";
-    $("keephint").textContent = sig ? "Keep this link: it's the only copy. This page also shows it again for 90 days." : "Keep this link: it's the only copy.";
+    $("paidtext").textContent = paid ? "Paid, thank you. Here is your link. Send it any way you like." : "Here is your link. Send it any way you like.";
+    $("keephint").textContent = paid ? "Keep this link: it's the only copy. This page also shows it again for 90 days." : "Keep this link: it's the only copy.";
     show("s-paid");
   }
 
@@ -138,7 +137,21 @@
     $("pay").textContent = "get the link · free";
     $("payhint").textContent = "Free while we're testing (normally " + D.money(q.total) + ").";
     show("s-review");
-    $("pay").addEventListener("click", () => showLink(payload, ""));
+    $("pay").addEventListener("click", async () => {
+      // With the link service connected, hand out a short link; without it, the long ?d= link.
+      if (!CFG.api) return showLink(S.itemLink(payload, "", location.href), item, false);
+      const btn = $("pay");
+      btn.disabled = true;
+      btn.textContent = "making your link…";
+      try {
+        const r = await api("/links", { method: "POST", body: JSON.stringify({ payload }) });
+        showLink(r.url, item, false);
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = "get the link · free";
+        $("payhint").textContent = "We couldn't make the link. Please try again.";
+      }
+    });
     return;
   }
   if (!CFG.api) {

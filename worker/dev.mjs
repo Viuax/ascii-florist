@@ -31,13 +31,15 @@ export async function startDev({ port = 8787, quiet = false, freeLinks } = {}) {
     MOCK_PAYMENTS: "1",
     ALLOWED_ORIGINS: "*",
     SITE_URL: "",
+    FREE_LINKS: freeLinks ? "1" : "0",
   };
   const config = `window.FLORIST_CONFIG = ${JSON.stringify({ api: "/api", publicKey, freeLinks })};\n`;
 
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, `http://${req.headers.host}`);
-      if (url.pathname.startsWith("/api/")) {
+      // /api/* is the payment & link service; /<6-char code> is a short link
+      if (url.pathname.startsWith("/api/") || /^\/[a-hjkmnp-z2-9]{6}$/.test(url.pathname)) {
         const chunks = [];
         for await (const c of req) chunks.push(c);
         const body = ["GET", "HEAD"].includes(req.method) ? undefined : Buffer.concat(chunks);
@@ -69,6 +71,7 @@ export async function startDev({ port = 8787, quiet = false, freeLinks } = {}) {
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   const base = `http://localhost:${server.address().port}/`;
   env.SITE_URL = base;
+  env.PUBLIC_URL = base.replace(/\/$/, "");
   if (!quiet) console.log(`ascii florist dev: ${base}  (${freeLinks ? "free links: testing mode" : "demo payments, no money is taken"})`);
   return { base, env, publicKey, close: () => new Promise((r) => server.close(r)) };
 }

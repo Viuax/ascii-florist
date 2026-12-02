@@ -43,11 +43,13 @@ for (const c of cases) {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await page.setViewport({ width: size.width, height: size.height, deviceScaleFactor: 2 });
+    if (dev) dev.env.FREE_LINKS = c.free === "api" ? "1" : "0";
     if (c.free) {
-      // testing mode: serve a config with freeLinks on
+      // testing mode: serve a config with freeLinks on (with or without the link service)
+      const cfg = c.free === "api" ? { api: "/api", publicKey: ctx.publicKey, freeLinks: true } : { api: "", publicKey: "", freeLinks: true };
       await page.setRequestInterception(true);
       page.on("request", (r) => r.url().endsWith("/js/config.js")
-        ? r.respond({ contentType: "text/javascript", body: 'window.FLORIST_CONFIG = { api: "", publicKey: "", freeLinks: true };' })
+        ? r.respond({ contentType: "text/javascript", body: "window.FLORIST_CONFIG = " + JSON.stringify(cfg) + ";" })
         : r.continue());
     }
     const label = `${c.name} @${size.name}`;

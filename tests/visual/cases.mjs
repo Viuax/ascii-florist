@@ -79,7 +79,7 @@ export const cases = [
       await Promise.all([page.waitForNavigation(), page.click("#pay")]);
       await page.waitForSelector("#s-paid:not([hidden])", { timeout: 8000 });
       const link = await page.$eval("#url", (e) => e.textContent);
-      assert(/bloom\.html\?d=[\w-]+\.[\w-]+$/.test(link), "signed link " + link);
+      assert(/^http:\/\/localhost:\d+\/[a-hjkmnp-z2-9]{6}$/.test(link), "paid short link " + link);
       await page.goto(link);
       await sleep(11000);
       const r = await page.evaluate(() => ({ v: window.__verified, tag: !!document.querySelector("#preview-tag"), env: !!document.querySelector("#envelope"), occ: document.querySelector("#occasion")?.textContent }));
@@ -87,6 +87,24 @@ export const cases = [
       assert(!r.tag, "no preview tag on a paid link");
       assert(r.env, "envelope on a paid link with a note");
       assert(r.occ === "happy birthday", "occasion " + r.occ);
+    },
+  },
+  {
+    name: "free-short-link",
+    free: "api",
+    url: () => "checkout.html#" + custom({ f: { tulip: 6 } }, { to: "Bo", m: "short" }),
+    waitMs: 1500,
+    lit: false,
+    check: async (page) => {
+      await page.click("#pay");
+      await page.waitForSelector("#s-paid:not([hidden])", { timeout: 5000 });
+      const link = await page.$eval("#url", (e) => e.textContent);
+      assert(/^http:\/\/localhost:\d+\/[a-hjkmnp-z2-9]{6}$/.test(link), "short link: " + link);
+      await page.goto(link);
+      await sleep(12000);
+      const r = await page.evaluate(() => ({ url: location.href, id: window.__bouquetId, tag: !!document.querySelector("#preview-tag"), env: !!document.querySelector("#envelope") }));
+      assert(r.url.includes("bloom.html?k="), "lands on the bouquet: " + r.url);
+      assert(r.id === "custom" && r.env && !r.tag, "bouquet with envelope, no preview tag " + JSON.stringify(r));
     },
   },
   {
