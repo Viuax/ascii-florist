@@ -10,5 +10,9 @@ SITE_URL = "https://viuax.github.io/ascii-florist/"
 ALLOWED_ORIGINS = "https://viuax.github.io"
 # "1" = stand-in payments (no money). Set to "0" once byl.mn is wired in.
 MOCK_PAYMENTS = "1"
+# "1" = testing mode: anyone can make a short link without paying (matches freeLinks in js/config.js).
+FREE_LINKS = "1"
+# Base for short links. Your workers.dev address now; your own domain later.
+PUBLIC_URL = "https://ascii-florist-pay.REPLACE.workers.dev"
 
 # Secret (not here): PRIVATE_KEY  ->  npm run keygen, then: npx wrangler secret put PRIVATE_KEY

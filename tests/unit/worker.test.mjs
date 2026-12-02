@@ -69,3 +69,101 @@ test("bad_requests", async () => {
   assert.equal((await call("POST", "/webhooks/byl", {})).status, 501);
   assert.equal((await call("OPTIONS", "/orders")).status, 204);
 });
+
+// ---------- short links ----------
+const CODE = /^[a-hjkmnp-z2-9]{6}$/;
+async function freeEnv(extra) {
+  const ctx = await setup();
+  Object.assign(ctx.env, { FREE_LINKS: "1", PUBLIC_URL: "https://go.test" }, extra);
+  return ctx;
+}
+async function page(env, path) {
+  const r = await worker.fetch(new Request("https://go.test" + path), env);
+  return { status: r.status, type: r.headers.get("content-type") || "", body: await r.text() };
+}
+
+test("free_link_roundtrip", async () => {
+  const { call } = await freeEnv();
+  const made = await call("POST", "/links", { payload: S.encode({ c: { f: { rose: 2 } }, to: "Ana", junk: 1 }) });
+  assert.equal(made.status, 201);
+  assert.match(made.data.code, CODE);
+  assert.equal(made.data.url, "https://go.test/" + made.data.code);
+  const got = await call("GET", "/links/" + made.data.code);
+  assert.equal(got.status, 200);
+  assert.equal(got.data.sig, "");
+  assert.deepEqual(S.decode(got.data.payload), { c: { f: { rose: 2 }, w: "blush", r: "silk", s: "round", g: {} }, to: "Ana" });
+});
+
+test("free_links_off", async () => {
+  const { call } = await setup();
+  assert.equal((await call("POST", "/links", { payload: S.encode({ b: "tulips" }) })).status, 404);
+});
+
+test("free_link_rejects_bad_items", async () => {
+  const { call } = await freeEnv();
+  assert.equal((await call("POST", "/links", { payload: S.encode({ c: { f: {} } }) })).status, 400);
+  assert.equal((await call("POST", "/links", { payload: "x".repeat(4001) })).status, 400);
+});
+
+test("paid_order_gets_code", async () => {
+  const { pub, call } = await setup();
+  const o = await call("POST", "/orders", { payload: S.encode({ b: "tulips", m: "hi" }) });
+  await call("POST", "/orders/" + o.data.id + "/demo-pay");
+  const got = await call("GET", "/orders/" + o.data.id);
+  assert.match(got.data.code, CODE);
+  assert.ok(got.data.url.endsWith("/" + got.data.code));
+  const link = await call("GET", "/links/" + got.data.code);
+  assert.equal(link.data.payload, got.data.payload);
+  assert.ok(await S.verify(link.data.payload, link.data.sig, pub));
+});
+
+test("preview_page", async () => {
+  const { env, call } = await freeEnv();
+  const { data } = await call("POST", "/links", { payload: S.encode({ c: { f: { rose: 2 } }, to: "Ana" }) });
+  const p = await page(env, "/" + data.code);
+  assert.equal(p.status, 200);
+  assert.ok(p.type.includes("text/html"));
+  assert.ok(p.body.includes('og:title" content="flowers for Ana'), p.body);
+  assert.ok(p.body.includes('http-equiv="refresh"'));
+  assert.ok(p.body.includes("https://site.test/f/bloom.html?k=" + data.code));
+  assert.ok(p.body.includes("https://site.test/f/og-bouquet.png"));
+  const anon = await call("POST", "/links", { payload: S.encode({ c: { f: { rose: 1 } } }) });
+  assert.ok((await page(env, "/" + anon.data.code)).body.includes('content="someone sent you flowers'));
+  const evil = await call("POST", "/links", { payload: S.encode({ c: { f: { rose: 1 } }, to: '<b>"x' }) });
+  const e = (await page(env, "/" + evil.data.code)).body;
+  assert.ok(e.includes("&lt;b&gt;&quot;x") && !e.includes('<b>"x'), "escaped");
+});
+
+test("unknown_code", async () => {
+  const { env, call } = await freeEnv();
+  assert.equal((await call("GET", "/links/zzzzzz")).status, 404);
+  const p = await page(env, "/zzzzzz");
+  assert.equal(p.status, 404);
+  assert.ok(p.body.includes("doesn't exist"));
+});
+
+test("no_overwrite", async () => {
+  const { env, call } = await freeEnv();
+  const first = await call("POST", "/links", { payload: S.encode({ c: { f: { rose: 1 } }, m: "first" }) });
+  const real = crypto.getRandomValues.bind(crypto);
+  const taken = first.data.code;
+  let n = 0;
+  // first attempt reproduces the taken code, later attempts are random
+  crypto.getRandomValues = (arr) => {
+    if (n++ === 0) {
+      const A = "abcdefghjkmnpqrstuvwxyz23456789";
+      for (let i = 0; i < arr.length; i++) arr[i] = i < 6 ? A.indexOf(taken[i]) : 0;
+      return arr;
+    }
+    return real(arr);
+  };
+  try {
+    const second = await call("POST", "/links", { payload: S.encode({ c: { f: { rose: 1 } }, m: "second" }) });
+    assert.notEqual(second.data.code, taken);
+  } finally {
+    crypto.getRandomValues = real;
+  }
+  const again = await call("GET", "/links/" + taken);
+  assert.equal(S.decode(again.data.payload).m, "first");
+  void env;
+});
