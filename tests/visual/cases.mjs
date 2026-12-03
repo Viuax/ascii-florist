@@ -313,13 +313,16 @@ export const cases = [
     waitMs: 2500,
     lit: false,
     check: async (page) => {
-      const hrefs = await page.$$eval(".card", (els) => els.map((e) => e.getAttribute("href")));
-      const ids = ["money-bouquet", "juliet-cascade", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"];
-      assert(hrefs.length === 9, `expected 9 cards, got ${hrefs.length}`);
+      const hrefs = await page.$$eval("#grid .card", (els) => els.map((e) => e.getAttribute("href")));
+      // the Juliet cascade was made for a client: it's the custom-development example, not a grid card
+      const ids = ["money-bouquet", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"];
+      assert(hrefs.length === 8, `expected 8 cards, got ${hrefs.length}`);
+      const ex = await page.$eval("#custom", (s) => ({ href: s.querySelector("#example").getAttribute("href"), name: s.querySelector("#example-name").textContent, req: !!s.querySelector("#request") }));
+      assert(ex.href === "send.html?b=juliet-cascade" && ex.name === "Juliet & Orchid Cascade" && ex.req, "custom section " + JSON.stringify(ex));
       assert(JSON.stringify(hrefs) === JSON.stringify(ids.map((i) => "send.html?b=" + i)), "card hrefs: " + hrefs.join(","));
-      await page.evaluate(() => document.querySelector(".card:last-child").scrollIntoView());
+      await page.evaluate(() => document.querySelector("#grid .card:last-child").scrollIntoView());
       await new Promise((r) => setTimeout(r, 6000));
-      const r = await page.$eval(".card:last-child canvas", (c) => {
+      const r = await page.$eval("#grid .card:last-child canvas", (c) => {
         const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
         let lit = 0, n = 0;
         for (let i = 0; i < d.length; i += 28) { n++; if (d[i] > 40 || d[i + 1] > 40 || d[i + 2] > 40) lit++; }

@@ -11,6 +11,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const TYPES = {
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8", ".json": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon",
+  ".jpg": "image/jpeg", ".mp3": "audio/mpeg",
 };
 
 export function memoryKV() {
@@ -33,7 +34,8 @@ export async function startDev({ port = 8787, quiet = false, freeLinks } = {}) {
     SITE_URL: "",
     FREE_LINKS: freeLinks ? "1" : "0",
   };
-  const config = `window.FLORIST_CONFIG = ${JSON.stringify({ api: "/api", publicKey, freeLinks })};\n`;
+  const instagram = (fs.readFileSync(path.join(ROOT, "js/config.js"), "utf8").match(/instagram:\s*"([^"]*)"/) || [])[1] || "";
+  const config = `window.FLORIST_CONFIG = ${JSON.stringify({ api: "/api", publicKey, freeLinks, instagram })};\n`;
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -61,7 +63,21 @@ export async function startDev({ port = 8787, quiet = false, freeLinks } = {}) {
         res.end("not found");
         return;
       }
-      res.writeHead(200, { "content-type": TYPES[path.extname(file)] || "application/octet-stream", "cache-control": "no-store" });
+      const type = TYPES[path.extname(file)] || "application/octet-stream", size = fs.statSync(file).size;
+      // byte ranges, like GitHub Pages, so audio can start partway through
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
+      if (m && (m[1] || m[2])) {
+        const start = m[1] ? +m[1] : Math.max(0, size - +m[2]), end = m[1] && m[2] ? Math.min(+m[2], size - 1) : size - 1;
+        if (start >= size || start > end) {
+          res.writeHead(416, { "content-range": `bytes */${size}` });
+          res.end();
+          return;
+        }
+        res.writeHead(206, { "content-type": type, "cache-control": "no-store", "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${size}`, "content-length": end - start + 1 });
+        fs.createReadStream(file, { start, end }).pipe(res);
+        return;
+      }
+      res.writeHead(200, { "content-type": type, "cache-control": "no-store", "accept-ranges": "bytes", "content-length": size });
       fs.createReadStream(file).pipe(res);
     } catch (e) {
       res.writeHead(500, { "content-type": "text/plain" });
