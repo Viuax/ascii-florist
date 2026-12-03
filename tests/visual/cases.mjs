@@ -334,6 +334,24 @@ export const cases = [
       assert(!r.overlap, "side panels overlap");
     },
   },
+  {
+    name: "landing-skip",
+    url: "index.html",
+    waitMs: 1200,
+    lit: false,
+    check: async (page) => {
+      const before = await page.evaluate(() => ({ done: window.__engine.done, skip: !!document.querySelector("#skip") && getComputedStyle(document.querySelector("#skip")).display !== "none" }));
+      assert(!before.done && before.skip, "skip shows while the intro forms: " + JSON.stringify(before));
+      await page.click("#skip");
+      await sleep(1800);
+      const r = await page.evaluate(() => ({
+        done: window.__engine.done,
+        panels: getComputedStyle(document.querySelector(".side.left")).opacity > 0.9,
+        skipGone: getComputedStyle(document.querySelector("#skip")).display === "none",
+      }));
+      assert(r.done && r.panels && r.skipGone, "skip jumps to the finished intro: " + JSON.stringify(r));
+    },
+  },
   { name: "bloom-white-lilies", url: "bloom.html?b=white-lilies", waitMs: 11000 },
   { name: "bloom-garden-mix", url: "bloom.html?b=garden-mix", waitMs: 11000 },
   { name: "bloom-pink-lily", url: "bloom.html?b=pink-lily", waitMs: 11000 },

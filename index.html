@@ -28,6 +28,8 @@
     .side .btn { padding: 0; }
     .replay { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); right: 14px; z-index: 2; }
     .replay .btn { color: var(--dim); text-shadow: 0 0 8px #000; }
+    .skip { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); right: 14px; z-index: 3; color: var(--dim); text-shadow: 0 0 8px #000; }
+    .skip[hidden] { display: none; }
     .side.fade.left { transform: translate(-16px, -50%); }
     .side.fade.right { transform: translate(16px, -50%); }
     .side.fade.show { transform: translate(0, -50%); }
@@ -58,6 +60,7 @@
     <a class="btn" href="shop.html">start building →</a>
   </section>
   <div class="replay fade d4"><button class="btn" id="again" type="button">↻ replay intro</button></div>
+  <button class="btn skip" id="skip" type="button">skip intro ›</button>
 
   <script src="js/ascii-engine.js"></script>
   <script src="js/flora.js"></script>
@@ -83,8 +86,29 @@
       })));
       document.getElementById("again").addEventListener("click", () => {
         fades.forEach((el) => el.classList.remove("show"));
+        skip.hidden = false;
         engine.replay();
+        watch();
       });
+
+      // skip the intro: jump straight to the finished bouquet and the two choices
+      const skip = document.getElementById("skip");
+      const skipIntro = () => {
+        if (skip.hidden) return;
+        skip.hidden = true;
+        engine.showFinal();
+        fades.forEach((el) => el.classList.add("show"));
+      };
+      skip.addEventListener("click", skipIntro);
+      addEventListener("keydown", (e) => {
+        if (e.key === "Escape") skipIntro();
+      });
+      // once the intro finishes by itself, the button isn't needed
+      function watch() {
+        if (engine.done) skip.hidden = true;
+        else requestAnimationFrame(watch);
+      }
+      watch();
     })();
   </script>
 </body>
