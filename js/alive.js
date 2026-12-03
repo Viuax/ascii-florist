@@ -13,20 +13,27 @@
   // Every flower and leaf drawing is tagged, so the engine can tell them apart
   // (only its "mask" painter looks at the tag). A flower drawn inside another
   // flower's drawing (a peony's rose heart) stays part of that flower.
-  const tag = (fn) => function (P) {
+  // Threads fan out from the centre (0), swirl round it like rose petals (1),
+  // or scatter in short strokes like little florets (2).
+  const SWIRL = new Set(["rose", "peony", "ranunculus", "gardenia", "carnation"]);
+  const SCATTER = new Set(["hydrangea", "babys-breath", "babysBreath", "lavender"]);
+  const tag = (fn, mode) => function (P) {
     if (P.part === "flower") return fn.apply(this, arguments);
-    const part = P.part, fid = P.fid;
+    const part = P.part, fid = P.fid, fmode = P.fmode;
     P.part = "flower";
     P.fid = P.nextId = (P.nextId || 0) + 1;
+    P.fmode = mode;
     try {
       return fn.apply(this, arguments);
     } finally {
       P.part = part;
       P.fid = fid;
+      P.fmode = fmode;
     }
   };
-  if (F.KINDS) for (const k of Object.keys(F.KINDS)) F.KINDS[k].draw = tag(F.KINDS[k].draw);
-  for (const k of ["rose", "bloom", "tulip", "mum", "leaf", "bud", "eucalyptus", "lavender", "babysBreath"]) if (F[k]) F[k] = tag(F[k]);
+  const modeOf = (k) => (SWIRL.has(k) ? 1 : SCATTER.has(k) ? 2 : 0);
+  if (F.KINDS) for (const k of Object.keys(F.KINDS)) F.KINDS[k].draw = tag(F.KINDS[k].draw, modeOf(k));
+  for (const k of ["rose", "bloom", "tulip", "mum", "leaf", "bud", "eucalyptus", "lavender", "babysBreath"]) if (F[k]) F[k] = tag(F[k], modeOf(k));
 
   // While "still" is set, gifts are drawn without their moving parts
   // (those are animated separately on top).

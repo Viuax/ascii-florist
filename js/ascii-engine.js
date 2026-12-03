@@ -253,7 +253,7 @@
     }
 
     // Animated parts: each frame is drawn and sampled into characters once.
-    function sampleFrame(fn, box, minLum) {
+    function sampleFrame(fn, box, minLum, keepFull) {
       const cw = Math.ceil(W), ch = Math.ceil(H);
       const cv = document.createElement("canvas");
       cv.width = cw;
@@ -261,6 +261,7 @@
       const x = cv.getContext("2d", { willReadFrequently: true });
       x.setTransform(fit.s, 0, 0, fit.s, fit.ox, fit.oy);
       fn(makePainter(x, "color"));
+      if (keepFull) keepFull(x.getImageData(0, 0, cw, ch).data);
       const a = toScreen(box.x, box.y), b = toScreen(box.x + box.w, box.y + box.h);
       const c0 = clamp(Math.floor((a.x - gx) / cellW), 0, cols - 1), c1 = clamp(Math.ceil((b.x - gx) / cellW), 0, cols - 1);
       const r0 = clamp(Math.floor((a.y - gy) / cellH), 0, rows - 1), r1 = clamp(Math.ceil((b.y - gy) / cellH), 0, rows - 1);
@@ -298,6 +299,7 @@
       return out;
     }
     let cellsBefore = null, cellsAfter = null, swapped = false;
+    let maskPix = null, colorPix = null, threadFrom = 0, threadStrokes = 0, fmodes = new Map();
     let windSet = null, windCells = [], petals = [], lastPetal = 0;
     // Which cells are flowers: draw the scene with flowers white and everything else black.
     function maskCells(draw) {
@@ -308,7 +310,8 @@
       const x = cv.getContext("2d", { willReadFrequently: true });
       x.setTransform(fit.s, 0, 0, fit.s, fit.ox, fit.oy);
       x.imageSmoothingEnabled = false;
-      const col = (P) => (P.part === "flower" ? `rgb(${P.fid % 256},${Math.floor(P.fid / 256)},200)` : "#000");
+      // blue channel 200-202 marks a flower and how its threads run (fan / swirl / scatter)
+      const col = (P) => (P.part === "flower" ? `rgb(${P.fid % 256},${Math.floor(P.fid / 256)},${200 + (P.fmode || 0)})` : "#000");
       const P = {
         ctx: x, mode: "mask", part: "other", fid: 0, nextId: 0,
         fill() { x.fillStyle = col(this); x.fill(); },
@@ -318,13 +321,15 @@
       draw(P);
       // cell -> id of the flower or leaf covering it (fully covered pixels only)
       const d = x.getImageData(0, 0, cw, ch).data, map = new Map();
+      maskPix = { d, cw, ch };
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]]) {
             const px = Math.min(cw - 1, Math.floor(gx + (c + fx) * cellW)), py = Math.min(ch - 1, Math.floor(gy + (r + fy) * cellH));
             const i = (py * cw + px) * 4;
-            if (d[i + 2] === 200) {
+            if (d[i + 2] >= 200 && d[i + 2] <= 202) {
               map.set(r * cols + c, d[i] + d[i + 1] * 256);
+              fmodes.set(d[i] + d[i + 1] * 256, d[i + 2] - 200);
               break;
             }
           }
@@ -339,8 +344,11 @@
       groups = new Map();
       for (const c of windCells) {
         let g = groups.get(c.fid);
-        if (!g) groups.set(c.fid, (g = { n: 0, sx: 0, sy: 0, top: 1e9, bot: -1e9 }));
+        if (!g) groups.set(c.fid, (g = { n: 0, sx: 0, sy: 0, top: 1e9, bot: -1e9, left: 1e9, right: -1e9, cells: [] }));
         g.n++;
+        g.cells.push(c);
+        g.left = Math.min(g.left, c.x);
+        g.right = Math.max(g.right, c.x + cellW);
         g.sx += c.x + cellW / 2;
         g.sy += c.y + cellH / 2;
         g.top = Math.min(g.top, c.y);
@@ -361,6 +369,113 @@
         g.sin = 0;
       }
     }
+    /*
+     * Thread pictures: each flower and leaf redrawn as thousands of fine
+     * strokes in its own colours, fanning out from its centre, with a glowing
+     * hairy fringe, faint connecting threads and speckles on pink/red petals.
+     */
+    function buildThreads() {
+      threadStrokes = 0;
+      if (!maskPix || !colorPix) return;
+      const { d: md, cw } = maskPix, cd = colorPix;
+      const ch = maskPix.ch;
+      const scale = clamp(Math.min(W, H) / 700, 0.55, 1.6);
+      const idAt = (x, y) => {
+        if (x < 0 || y < 0 || x >= cw || y >= ch) return -1;
+        const i = (y * cw + x) * 4;
+        return md[i + 2] >= 200 && md[i + 2] <= 202 ? md[i] + md[i + 1] * 256 : -1;
+      };
+      // how many strokes the whole picture can afford
+      let area = 0;
+      for (const g of groups.values()) area += (g.right - g.left) * (g.bot - g.top);
+      const CAP = W * H > 600000 ? 46000 : 26000;
+      const step = 2, keep = Math.min(1, CAP / Math.max(1, area / (step * step) * 0.75));
+      const rnd = mulberry32(4242);
+      for (const [fid, g] of groups) {
+        const pad = Math.ceil(10 * scale);
+        const x0 = Math.max(0, Math.floor(g.left) - pad), y0 = Math.max(0, Math.floor(g.top) - pad);
+        const x1 = Math.min(cw - 1, Math.ceil(g.right) + pad), y1 = Math.min(ch - 1, Math.ceil(g.bot) + pad);
+        const w = x1 - x0, h = y1 - y0;
+        if (w < 4 || h < 4) continue;
+        const cv = document.createElement("canvas");
+        cv.width = Math.ceil(w * dpr);
+        cv.height = Math.ceil(h * dpr);
+        const x = cv.getContext("2d");
+        x.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
+        x.lineCap = "round";
+        const inner = [], edge = [];
+        for (let yy = y0; yy <= y1; yy += step) {
+          for (let xx = x0; xx <= x1; xx += step) {
+            if (idAt(xx, yy) !== fid) continue;
+            const e = idAt(xx + 3, yy) !== fid || idAt(xx - 3, yy) !== fid || idAt(xx, yy + 3) !== fid || idAt(xx, yy - 3) !== fid;
+            (e ? edge : inner).push(xx, yy);
+          }
+        }
+        if (!inner.length) continue;
+        const mode = fmodes.get(fid) || 0; // 0 fan out, 1 swirl round (roses), 2 scatter (florets)
+        const colAt = (xx, yy) => {
+          const i = (yy * cw + xx) * 4;
+          return [cd[i], cd[i + 1], cd[i + 2]];
+        };
+        // faint threads strung across the flower, behind everything
+        x.lineWidth = 0.5;
+        x.strokeStyle = "rgba(210,210,220,0.10)";
+        x.beginPath();
+        const nConn = Math.min(14, 3 + Math.floor(inner.length / 400));
+        for (let k = 0; k < nConn; k++) {
+          const a = 2 * Math.floor(rnd() * (inner.length / 2)), b = 2 * Math.floor(rnd() * (inner.length / 2));
+          x.moveTo(inner[a], inner[a + 1]);
+          x.lineTo(inner[b] + (rnd() - 0.5) * 40 * scale, inner[b + 1] + (rnd() - 0.5) * 40 * scale);
+        }
+        x.stroke();
+        // the fibres
+        x.lineWidth = 0.75;
+        for (let k = 0; k < inner.length; k += 2) {
+          if (rnd() > keep) continue;
+          const px = inner[k], py = inner[k + 1];
+          const c = colAt(px, py), lum = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
+          if (lum < 16) continue;
+          const base = Math.atan2(py - g.cy, px - g.cx);
+          const ang = mode === 1 ? base + Math.PI / 2 + 0.35 + (rnd() - 0.5) * 0.5 : mode === 2 ? rnd() * Math.PI * 2 : base + (rnd() - 0.5) * 0.7;
+          const len = (mode === 2 ? 1.6 + rnd() * 2.2 : 2.2 + rnd() * 4) * scale, j = 0.88 + rnd() * 0.26;
+          x.strokeStyle = `rgba(${Math.min(255, c[0] * j) | 0},${Math.min(255, c[1] * j) | 0},${Math.min(255, c[2] * j) | 0},0.9)`;
+          x.beginPath();
+          x.moveTo(px - Math.cos(ang) * len * 0.5, py - Math.sin(ang) * len * 0.5);
+          x.lineTo(px + Math.cos(ang) * len * 0.5, py + Math.sin(ang) * len * 0.5);
+          x.stroke();
+          threadStrokes++;
+          // speckles on pink, magenta and red petals
+          if (c[0] > 150 && c[1] < 120 && rnd() < 0.025) {
+            x.fillStyle = "rgba(90,8,36,0.75)";
+            x.beginPath();
+            x.arc(px, py, 0.8 * scale, 0, Math.PI * 2);
+            x.fill();
+          }
+        }
+        // the glowing, hairy fringe
+        x.lineWidth = 0.6;
+        for (let k = 0; k < edge.length; k += 2) {
+          if (rnd() > Math.min(1, keep * 1.4)) continue;
+          const px = edge[k], py = edge[k + 1];
+          const c = colAt(px, py);
+          const ang = Math.atan2(py - g.cy, px - g.cx) + (rnd() - 0.5) * 0.9;
+          const len = (mode === 1 ? 1.8 + rnd() * 3.5 : 2.5 + rnd() * 6) * scale;
+          x.strokeStyle = `rgba(${(255 + c[0]) >> 1},${(244 + c[1]) >> 1},${(250 + c[2]) >> 1},0.6)`;
+          x.beginPath();
+          x.moveTo(px, py);
+          x.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+          x.stroke();
+          threadStrokes++;
+        }
+        g.thread = { cv, x0, y0, w, h };
+      }
+      // ASCII stays crisp at each flower's border and fades inside
+      for (const c of windCells) {
+        const n = [c.gi - 1, c.gi + 1, c.gi - cols, c.gi + cols];
+        c.edge = n.some((k) => !windSet.has(k) || windSet.get(k) !== c.fid);
+      }
+    }
+
     function drawWind(t) {
       const gust = gustAt(t);
       for (const g of groups.values()) {
@@ -369,15 +484,30 @@
         g.sin = Math.sin(a);
       }
       wctx.clearRect(0, 0, W, H);
-      for (const c of windCells) {
-        const g = groups.get(c.fid);
-        const rx = c.x + cellW / 2 - g.px, ry = c.y + cellH / 2 - g.py;
-        const x = g.px + rx * g.cos - ry * g.sin - cellW / 2, y = g.py + rx * g.sin + ry * g.cos - cellH / 2;
-        if (Math.random() < 0.0015 * gust) c.fl = t; // a petal catches the breeze
-        const ch = c.fl && t - c.fl < 0.2 ? RAMP[clamp(c.idx + ((c.gi % 5) - 2), 0, RAMP.length - 1)] : c.ch;
-        wctx.fillStyle = c.col;
-        wctx.fillText(ch, x, y);
+      if (!threadFrom) threadFrom = t;
+      const fade = clamp((t - threadFrom) / 1.6, 0, 1); // threads grow in over the letters
+      for (const g of groups.values()) {
+        for (const c of g.cells) {
+          const rx = c.x + cellW / 2 - g.px, ry = c.y + cellH / 2 - g.py;
+          const x = g.px + rx * g.cos - ry * g.sin - cellW / 2, y = g.py + rx * g.sin + ry * g.cos - cellH / 2;
+          if (Math.random() < 0.0015 * gust) c.fl = t; // a petal catches the breeze
+          const ch = c.fl && t - c.fl < 0.2 ? RAMP[clamp(c.idx + ((c.gi % 5) - 2), 0, RAMP.length - 1)] : c.ch;
+          wctx.globalAlpha = g.thread && !c.edge ? 1 - 0.82 * fade : 1;
+          wctx.fillStyle = c.col;
+          wctx.fillText(ch, x, y);
+        }
+        if (g.thread && fade > 0) {
+          const T = g.thread;
+          wctx.globalAlpha = fade;
+          wctx.save();
+          wctx.translate(g.px, g.py);
+          wctx.transform(g.cos, g.sin, -g.sin, g.cos, 0, 0);
+          wctx.translate(-g.px, -g.py);
+          wctx.drawImage(T.cv, T.x0, T.y0, T.w, T.h);
+          wctx.restore();
+        }
       }
+      wctx.globalAlpha = 1;
     }
     // loose petals blown off the flowers
     const PETAL_CH = "o*'`.";
@@ -419,6 +549,10 @@
       windSet = null;
       windCells = [];
       petals = [];
+      threadFrom = 0;
+      threadStrokes = 0;
+      groups = new Map();
+      fmodes = new Map();
     }
     // Built once the bouquet has formed (not on every rebuild while someone edits):
     // the picture without the moving parts, which flowers sway, and the sprite frames.
@@ -430,7 +564,7 @@
         cellsAfter = sampleFrame((P) => {
           bouquet.draw(P, scene);
           if (o.decorate) o.decorate(P);
-        }, { x: -1e4, y: -1e4, w: 2e4, h: 2e4 }, 12);
+        }, { x: -1e4, y: -1e4, w: 2e4, h: 2e4 }, 12, (d) => (colorPix = d));
         windSet = A.breeze ? maskCells((P) => bouquet.draw(P, scene)) : null;
       } finally {
         A.swap(true);
@@ -454,6 +588,8 @@
         } else drawLayer(c);
       }
       buildGroups();
+      if (o.alive.threads !== false) buildThreads();
+      maskPix = colorPix = null; // only needed while building
       computeFocus();
     }
     function unswap() {
@@ -786,7 +922,9 @@
         return done;
       },
       get alive() {
-        return { breeze: windCells.length, sprites: spriteList.length };
+        let threads = 0;
+        for (const g of groups.values()) if (g.thread) threads++;
+        return { breeze: windCells.length, sprites: spriteList.length, threads, strokes: threadStrokes };
       },
       get scale() {
         return fit.s;

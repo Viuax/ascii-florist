@@ -164,6 +164,7 @@ export const cases = [
       const a = await page.evaluate(() => window.__engine.alive);
       assert(a && a.breeze > 50, "flowers sway: " + JSON.stringify(a));
       assert(a.sprites >= 3, "bear, candle and balloon move: " + JSON.stringify(a));
+      assert(a.threads >= 8 && a.strokes > 2000, "flowers are drawn in fine threads: " + JSON.stringify(a));
       const grab = () => page.$eval("canvas", (c) => Array.from(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 64 === 0)));
       const x = await grab();
       await sleep(700);
