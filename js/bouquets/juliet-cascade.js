@@ -7,8 +7,8 @@
  * shared with the shop's flowers.
  *
  * Reference coords (rx, ry) map to design space: X = rx - 170, Y = ry - 180.
- * Shown on black with drifting white dots and two blue morphos (see
- * motes / critters below, read by js/alive.js).
+ * Shown over the owner's painting with drifting white dots and two blue
+ * morphos (see painting / motes / critters below, read by js/alive.js).
  */
 (function () {
   "use strict";
@@ -767,7 +767,7 @@
     peo("p5");
 
     // the silk, the stems' tie and the ribbons
-    const rib = (pts, w, turns, ph, n, t, taper, silk, point) => items.push({ kind: "ribbon", pts: P(pts), w, turns, ph, n, t, taper, silk, point });
+    const rib = (pts, w, turns, ph, n, t, taper, silk, point, sway) => items.push({ kind: "ribbon", pts: P(pts), w, turns, ph, n, t, taper, silk, point, sway });
     // the silk hangs in three soft folds, each ending in a point
     rib([[604, 800], [584, 900], [566, 1000], [574, 1076]], 58, 0.4, 0.25, 70, 0.1, false, true, true);
     rib([[680, 800], [686, 910], [676, 1010], [664, 1092]], 50, 0.18, -0.3, 70, 0.1, false, true, true);
@@ -775,10 +775,11 @@
     items.push({ kind: "silkWrap", t: 0.1 });
     rib([[640, 818], [700, 808], [760, 812], [802, 826]], 20, 0.1, 0.2, 30, 0.14);
     rib([[694, 822], [652, 858], [660, 904], [700, 880], [712, 832]], 24, 0.5, 1.4, 40, 0.16);
-    rib([[760, 828], [800, 900], [826, 1040], [818, 1130], [796, 1150], [776, 1100], [778, 1040]], 26, 1.4, 2.2, 90, 0.2);
-    rib([[700, 830], [710, 960], [700, 1100], [712, 1240], [722, 1360]], 34, 1.6, 0.4, 110, 0.2, true);
-    rib([[676, 836], [652, 960], [642, 1110], [634, 1240], [640, 1302], [660, 1318]], 24, 1.3, 3.4, 100, 0.22, true);
-    rib([[762, 840], [772, 1000], [782, 1180], [770, 1340]], 18, 1.1, 1.0, 90, 0.22, true);
+    // the long tails swing in the breeze from the tie
+    rib([[760, 828], [800, 900], [826, 1040], [818, 1130], [796, 1150], [776, 1100], [778, 1040]], 26, 1.4, 2.2, 90, 0.2, false, false, false, true);
+    rib([[700, 830], [710, 960], [700, 1100], [712, 1240], [722, 1360]], 34, 1.6, 0.4, 110, 0.2, true, false, false, true);
+    rib([[676, 836], [652, 960], [642, 1110], [634, 1240], [640, 1302], [660, 1318]], 24, 1.3, 3.4, 100, 0.22, true, false, false, true);
+    rib([[762, 840], [772, 1000], [782, 1180], [770, 1340]], 18, 1.1, 1.0, 90, 0.22, true, false, false, true);
 
     // lily of the valley spilling down over the silk
     for (const [pts, n, s] of [
@@ -803,7 +804,7 @@
       const c = P.ctx;
       c.globalCompositeOperation = "source-atop";
       const g = c.createRadialGradient(x, y, R * 0.6, x, y, R);
-      g.addColorStop(0, `rgba(0,0,0,${it.kind === "orchid" ? 0.3 : 0.6})`);
+      g.addColorStop(0, `rgba(0,0,0,${it.kind === "orchid" ? 0.06 : 0.3})`);
       g.addColorStop(1, "rgba(0,0,0,0)");
       c.fillStyle = g;
       c.fillRect(x - R, y - R, R * 2, R * 2);
@@ -819,6 +820,7 @@
       const fn = DRAW[it.kind];
       if (SHADOW[it.kind]) shadow(P, it);
       if (it.kind in FLOWER) asFlower(P, FLOWER[it.kind], () => fn(P, it));
+      else if (it.sway) asFlower(P, 3, () => fn(P, it)); // hangs and swings from its top (js/ascii-engine.js)
       else fn(P, it);
     }
   }
@@ -839,6 +841,23 @@
     threads: false, // crisp dots, no fibres drawn over the petals
     glow: 0.85, // a softer glow than usual, so the petals keep their shading
     critters: { fish: false, pigeon: false, morphos: 2, monarchs: 0, phoneAll: true },
+    // the owner's painting (a starry night over a lake) fills the screen behind
+    // it and forms out of dots together with the bouquet
+    painting: "img/juliet-cascade-scene.jpg",
+    // a record in the corner plays its music as it opens (js/music.js)
+    music: { src: "audio/aylex-passionate.mp3", cover: "img/juliet-cascade-disc.jpg", title: "Passionate · Aylex", credit: "freetouse.com" },
+    // and comes alive once formed (js/painting-motion.js); in the painting's own
+    // coordinates: the glowing lights and blue swirls [x, y, radius, spin rad/s],
+    // the skyline (sky above) and the shore (water below)
+    paintingMotion: {
+      lights: [
+        [0.375, 0.21, 0.068, 0.11], [0.25, 0.308, 0.072, -0.09], [0.842, 0.109, 0.08, 0.085],
+        [0.603, 0.058, 0.038, -0.17], [0.658, 0.138, 0.038, 0.2], [0.19, 0.036, 0.04, 0.15], [0.217, 0.192, 0.03, -0.22],
+      ],
+      swirls: [[0.674, 0.275, 0.085, 0.075], [0.5, 0.17, 0.07, -0.06], [0.1, 0.07, 0.09, 0.05], [0.84, 0.115, 0.17, 0.03]],
+      sky: [[0, 0.405], [0.35, 0.405], [0.62, 0.36], [0.95, 0.3], [1, 0.3]],
+      shore: [[0, 0.45], [0.36, 0.45], [0.46, 0.525], [1, 0.525]],
+    },
     build,
     draw,
   };

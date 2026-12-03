@@ -66,7 +66,7 @@
     if (bear && orig.plush) {
       out.push({
         box: { x: bear.x - 0.75 * bear.h, y: bear.y - 1.05 * bear.h, w: 0.8 * bear.h, h: 0.9 * bear.h },
-        frames: [0, 0.7, 1.4, 1.95, 2.2, 2.45, 2.7].map((a) => shift((P) => orig.plush(P, Object.assign({}, bear, { armOnly: { s: -1, ang: a } })))),
+        frames: [0, 0.55, 1.1, 1.5, 1.7, 1.9, 2.1].map((a) => shift((P) => orig.plush(P, Object.assign({}, bear, { armOnly: { s: -1, ang: a } })))),
         pick(t, n, since) {
           const k = since % 6.5;
           if (k < 0.45) return Math.round((k / 0.45) * 4);
@@ -132,7 +132,8 @@
   }
 
   // A bouquet can set its own staging: where it grows from (growFrom), the
-  // look of the drifting specks (motes), finer dots (cellScale), less glow,
+  // look of the drifting specks (motes), a painting behind it that forms with
+  // it (painting), finer dots (cellScale), less glow,
   // no fibres over the petals (threads: false), and animals to share the
   // scene (critters: options for js/critters.js, used where it is loaded).
   function stage(b) {
@@ -142,6 +143,8 @@
     if (b.motes) out.motes = b.motes;
     if (b.cellScale) out.cellScale = b.cellScale;
     if (b.glow != null) out.glow = b.glow;
+    if (b.painting) out.painting = b.painting;
+    if (b.paintingMotion) out.paintingMotion = b.paintingMotion;
     if (b.critters && root.Critters) out.critters = root.Critters.create(b.critters);
     return out;
   }

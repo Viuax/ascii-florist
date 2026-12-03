@@ -31,7 +31,7 @@ for (const id of ids) {
 }
 
 test("catalog_order", () => {
-  assert.deepEqual(globalThis.Catalog?.ORDER, ["juliet-cascade", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"]);
+  assert.deepEqual(globalThis.Catalog?.ORDER, ["money-bouquet", "juliet-cascade", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"]);
 });
 test("juliet_cascade_staging", () => {
   // black stage, white drifting dots, two blue morphos (also on phones), finer dots
@@ -42,6 +42,37 @@ test("juliet_cascade_staging", () => {
   assert.equal(b.threads, false);
   const kinds = new Set(b.build(mulberry32(b.seed)).items.map((i) => i.kind));
   for (const k of ["juliet", "peony", "orchid", "lotv", "delph", "ribbon", "silkWrap"]) assert.ok(kinds.has(k), k);
+});
+test("juliet_cascade_painting", async () => {
+  // the owner's painting ships with the site (a same-origin JPEG the engine can read)
+  const fs = await import("node:fs");
+  const b = globalThis.BOUQUETS["juliet-cascade"];
+  assert.match(b.painting, /^img\/[\w-]+\.jpg$/);
+  const buf = fs.readFileSync(new URL("../../" + b.painting, import.meta.url));
+  assert.equal(buf.readUInt16BE(0), 0xffd8, "JPEG");
+});
+test("juliet_cascade_painting_motion", () => {
+  // the painting's moving parts are described in its own 0..1 coordinates
+  const m = globalThis.BOUQUETS["juliet-cascade"].paintingMotion;
+  const inside = ([x, y]) => x >= 0 && x <= 1 && y >= 0 && y <= 1;
+  assert.ok(m.lights.length >= 3 && m.lights.length <= 10);
+  for (const l of m.lights.concat(m.swirls)) assert.ok(inside(l) && l[2] > 0 && l[3] !== 0, String(l));
+  for (const line of [m.sky, m.shore]) {
+    assert.ok(line.every(inside));
+    assert.ok(line.every((p, i) => !i || p[0] >= line[i - 1][0]), "left to right");
+  }
+  // the sky ends above the water everywhere
+  for (let u = 0; u <= 1; u += 0.05) {
+    const at = (l) => { let y = l[0][1]; for (let i = 1; i < l.length; i++) if (u >= l[i - 1][0]) y = l[i - 1][1] + (l[i][1] - l[i - 1][1]) * Math.min(1, (u - l[i - 1][0]) / (l[i][0] - l[i - 1][0] || 1)); return y; };
+    assert.ok(at(m.sky) < at(m.shore), "u=" + u);
+  }
+});
+test("juliet_cascade_music", async () => {
+  // its record's music and cover ship with the site
+  const fs = await import("node:fs");
+  const m = globalThis.BOUQUETS["juliet-cascade"].music;
+  for (const f of [m.src, m.cover]) assert.ok(fs.existsSync(new URL("../../" + f, import.meta.url)), f);
+  assert.ok(m.title && m.credit);
 });
 test("catalog_fallback", () => {
   assert.equal(globalThis.Catalog.get("nope").id, "white-lilies");

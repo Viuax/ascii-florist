@@ -94,6 +94,7 @@
   <script src="js/ascii-engine.js"></script>
   <script src="js/flora.js"></script>
   <script src="js/share.js"></script>
+  <script src="js/bouquets/money-bouquet.js"></script>
   <script src="js/bouquets/juliet-cascade.js"></script>
   <script src="js/bouquets/blush-lilies.js"></script>
   <script src="js/bouquets/white-lilies.js"></script>
@@ -109,6 +110,7 @@
   <script src="js/flora-wraps.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/critters.js"></script>
+  <script src="js/painting-motion.js"></script>
   <script src="js/alive.js"></script>
   <script src="js/backdrops.js"></script>
   <script>
@@ -189,8 +191,14 @@
         })
       );
 
-      const paintBg = Backdrops.attach(document.getElementById("backdrop"), () => bg);
       const bgs = document.getElementById("bgs");
+      // its own painting is the background: no picker, and none is sent
+      if (bouquet.painting) {
+        bg = "none";
+        bgs.closest(".field").hidden = true;
+        syncLook();
+      }
+      const paintBg = Backdrops.attach(document.getElementById("backdrop"), () => bg);
       const markBg = () => bgs.querySelectorAll("[data-bg]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.bg === bg)));
       for (const bd of ShopData.BACKDROPS) {
         const b = document.createElement("button");

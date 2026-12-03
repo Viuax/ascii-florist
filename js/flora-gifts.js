@@ -33,7 +33,6 @@
     polar: { fur: [234, 232, 224], light: [250, 249, 244], muzzle: [246, 244, 238], nose: [58, 58, 64], ears: "round", bow: [84, 130, 206] },
     panda: { fur: [238, 238, 232], light: [250, 250, 246], muzzle: [248, 248, 244], nose: [50, 48, 54], ears: "round", bow: [196, 28, 48], dark: [62, 60, 66] },
     bunny: { fur: [244, 230, 232], light: [252, 246, 246], nose: [236, 136, 160], ears: "long", bow: [232, 132, 164] },
-    hero: { fur: [206, 40, 52], light: [52, 92, 196], skin: [246, 212, 184], nose: [214, 120, 110], ears: "none", hero: true },
     kitten: { fur: [170, 168, 172], light: [230, 228, 230], nose: [236, 148, 166], ears: "pointy", bow: [150, 108, 220], stripes: [110, 108, 114] },
   };
 
@@ -85,6 +84,12 @@
       ctx.setLineDash([]);
     });
 
+    // arms hang from the shoulders, leaning out by ARM_A, paw pad at the end
+    const ARM_A = 0.3;
+    const arm = (s) => {
+      E(s * 0.245, -0.41, 0.092, 0.175, -s * ARM_A, limb, t + 0.04, true);
+      E(s * 0.285, -0.285, 0.052, 0.045, -s * ARM_A, pad, t + 0.05);
+    };
     if (o.armOnly) return armOnly();
     // tail (kitten) and ears behind the head
     if (o.kind === "kitten") {
@@ -103,11 +108,7 @@
         }
       });
     }
-    if (S.hero) {
-      // a short cape behind the shoulders
-      path(ctx, [{ x: px(-0.22), y: py(-0.58) }, { x: px(0.22), y: py(-0.58) }, { x: px(0.38), y: py(-0.1) }, { x: px(0), y: py(-0.16) }, { x: px(-0.38), y: py(-0.1) }]);
-      P.fill(lin(px(-0.38), py(-0.6), px(0.38), py(-0.1), [[0, rgb(150, 20, 36)], [0.5, rgb(196, 34, 48)], [1, rgb(120, 14, 28)]]), t);
-    } else if (S.ears === "long") {
+    if (S.ears === "long") {
       for (const s of [-1, 1]) {
         E(s * 0.09, -1.08, 0.068, 0.23, s * 0.14, S.fur, t, true);
         E(s * 0.09, -1.06, 0.034, 0.16, s * 0.14, [242, 168, 186], t + 0.01);
@@ -144,21 +145,22 @@
       ctx.translate(piv.x, piv.y);
       ctx.rotate(-s * o.armOnly.ang);
       ctx.translate(-piv.x, -piv.y);
-      E(s * 0.27, -0.43, 0.088, 0.17, s * 0.5, limb, t + 0.04, true);
-      E(s * 0.335, -0.3, 0.055, 0.048, 0, pad, t + 0.05);
+      arm(s);
       ctx.restore();
     }
     for (const s of [-1, 1]) {
       if (o.skipArm === s) continue;
-      E(s * 0.27, -0.43, 0.088, 0.17, s * 0.5, limb, t + 0.04, true);
-      E(s * 0.335, -0.3, 0.055, 0.048, 0, pad, t + 0.05);
+      arm(s);
       if (S.stripes) P.detail(() => {
         ctx.strokeStyle = c3(S.stripes);
         ctx.lineWidth = h * 0.014;
-        for (const v of [-0.5, -0.44, -0.38]) {
+        // across the arm, which leans out by ARM_A
+        const ax = Math.sin(ARM_A) * s, ay = Math.cos(ARM_A);
+        for (const d of [-0.09, -0.04, 0.01]) {
+          const cx = s * 0.245 + ax * d, cy = -0.41 + ay * d;
           ctx.beginPath();
-          ctx.moveTo(px(s * 0.22), py(v));
-          ctx.lineTo(px(s * 0.31), py(v + 0.04));
+          ctx.moveTo(px(cx - ay * s * 0.06), py(cy + ax * s * 0.06));
+          ctx.lineTo(px(cx + ay * s * 0.06), py(cy - ax * s * 0.06));
           ctx.stroke();
         }
       });
@@ -176,32 +178,12 @@
         ctx.stroke();
       }
     });
-    if (S.hero) {
-      // the face shows through the hood; a star on the chest; big headphones
-      E(0, -0.69, 0.17, 0.15, 0, S.skin, t + 0.055);
-      const star = [];
-      for (let k = 0; k < 10; k++) {
-        const a = -Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 0.035 : 0.085;
-        star.push({ x: px(Math.cos(a) * r), y: py(-0.42 + Math.sin(a) * r) });
-      }
-      path(ctx, star);
-      P.fill(rgb(252, 208, 64), t + 0.06);
-      ctx.beginPath();
-      ctx.arc(px(0), py(-0.74), h * 0.26, Math.PI * 1.08, Math.PI * 1.92);
-      P.stroke(rgb(46, 44, 50), t + 0.07, h * 0.035);
-      for (const s of [-1, 1]) {
-        E(s * 0.245, -0.72, 0.07, 0.105, 0, [54, 52, 58], t + 0.07);
-        E(s * 0.25, -0.72, 0.035, 0.06, 0, [92, 90, 98], t + 0.075);
-      }
-    }
     // muzzle, nose, eyes, mouth
-    if (S.hero) {
-      // no muzzle: a little nose on the face
-    } else if (S.muzzle) E(0, -0.655, 0.115, 0.085, 0, S.muzzle, t + 0.06);
+    if (S.muzzle) E(0, -0.655, 0.115, 0.085, 0, S.muzzle, t + 0.06);
     else for (const s of [-1, 1]) E(s * 0.045, -0.655, 0.052, 0.042, 0, S.light, t + 0.06);
-    if (S.muzzle || S.hero) {
+    if (S.muzzle) {
       ctx.beginPath();
-      ctx.ellipse(px(0), py(-0.685), h * (S.hero ? 0.022 : 0.044), h * (S.hero ? 0.017 : 0.032), 0, 0, TAU);
+      ctx.ellipse(px(0), py(-0.685), h * 0.044, h * 0.032, 0, 0, TAU);
       P.fill(soft(px(0), py(-0.685), h * 0.044, S.nose), t + 0.07);
     } else {
       path(ctx, [{ x: px(-0.025), y: py(-0.695) }, { x: px(0.025), y: py(-0.695) }, { x: px(0), y: py(-0.672) }]);

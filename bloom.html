@@ -67,6 +67,7 @@
   <script src="js/ascii-engine.js"></script>
   <script src="js/flora.js"></script>
   <script src="js/share.js"></script>
+  <script src="js/bouquets/money-bouquet.js"></script>
   <script src="js/bouquets/juliet-cascade.js"></script>
   <script src="js/bouquets/blush-lilies.js"></script>
   <script src="js/bouquets/white-lilies.js"></script>
@@ -82,9 +83,11 @@
   <script src="js/flora-wraps.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/critters.js"></script>
+  <script src="js/painting-motion.js"></script>
   <script src="js/alive.js"></script>
   <script src="js/backdrops.js"></script>
   <script src="js/letter.js"></script>
+  <script src="js/music.js"></script>
   <script>
     (function () {
       const S = FlowerShare;
@@ -118,9 +121,12 @@
 
       function show(link) {
       const item = link.item;
-      // the sender's chosen background, painted behind the bouquet
-      if (item.bg) Backdrops.attach(document.getElementById("backdrop"), () => item.bg)();
       const bouquet = item.c ? Compose.bouquet(item.c) : Catalog.get(item.b);
+      // the sender's chosen background, painted behind the bouquet (unless it
+      // brings its own painting, which forms along with it)
+      if (item.bg && !bouquet.painting) Backdrops.attach(document.getElementById("backdrop"), () => item.bg)();
+      // its music, on a record in the corner
+      if (bouquet.music && window.Music) Music.mount(bouquet.music);
       window.__bouquetId = bouquet.id;
       const note = link.note;
 

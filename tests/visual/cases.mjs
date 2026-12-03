@@ -188,7 +188,7 @@ export const cases = [
   },
   {
     name: "bloom-backdrop",
-    url: () => "bloom.html?d=" + custom({ f: { "pink-rose": 5, lily: 2 }, w: "rolled", r: "satin", g: { hero: "l" } }, { m: "hi", bg: "starry" }),
+    url: () => "bloom.html?d=" + custom({ f: { "pink-rose": 5, lily: 2 }, w: "rolled", r: "satin", g: { teddy: "l" } }, { m: "hi", bg: "starry" }),
     waitMs: 5000,
     check: async (page) => {
       const r = await page.evaluate(() => {
@@ -314,8 +314,8 @@ export const cases = [
     lit: false,
     check: async (page) => {
       const hrefs = await page.$$eval(".card", (els) => els.map((e) => e.getAttribute("href")));
-      const ids = ["juliet-cascade", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"];
-      assert(hrefs.length === 8, `expected 8 cards, got ${hrefs.length}`);
+      const ids = ["money-bouquet", "juliet-cascade", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"];
+      assert(hrefs.length === 9, `expected 9 cards, got ${hrefs.length}`);
       assert(JSON.stringify(hrefs) === JSON.stringify(ids.map((i) => "send.html?b=" + i)), "card hrefs: " + hrefs.join(","));
       await page.evaluate(() => document.querySelector(".card:last-child").scrollIntoView());
       await new Promise((r) => setTimeout(r, 6000));
@@ -368,6 +368,7 @@ export const cases = [
       assert(r.done && r.panels && r.skipGone, "skip jumps to the finished intro: " + JSON.stringify(r));
     },
   },
+  { name: "bloom-money-bouquet", url: "bloom.html?b=money-bouquet", waitMs: 11000 },
   { name: "bloom-white-lilies", url: "bloom.html?b=white-lilies", waitMs: 11000 },
   { name: "bloom-garden-mix", url: "bloom.html?b=garden-mix", waitMs: 11000 },
   { name: "bloom-pink-lily", url: "bloom.html?b=pink-lily", waitMs: 11000 },

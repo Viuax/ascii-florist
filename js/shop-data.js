@@ -83,7 +83,6 @@
     { id: "polar", sect: "plush", group: "plush", name: "Polar bear", blurb: "Snow-white, extra fluffy, with a blue bow.", variants: sizes(3900, 6900) },
     { id: "panda", sect: "plush", group: "plush", name: "Panda", blurb: "Black-and-white cuddles and patchy eyes.", variants: sizes(3900, 6900) },
     { id: "bunny", sect: "plush", group: "plush", name: "Bunny", blurb: "Long ears, pink nose, soft as a cloud.", variants: sizes(3200, 5900) },
-    { id: "hero", sect: "plush", group: "plush", name: "Headphone hero", blurb: "A chubby little hero in red and blue, cape on, music up.", variants: sizes(3600, 6600, 12500) },
     { id: "kitten", sect: "plush", group: "plush", name: "Kitten", blurb: "A grey tabby with whiskers and a lavender bow.", variants: sizes(3200, 5900) },
     { id: "chocolates", sect: "gift", name: "Chocolates", blurb: "Hand-finished truffles.",
       variants: [{ id: "s", name: "Truffle box · 9", price: 2500 }, { id: "l", name: "Heart box · 24", price: 4500 }] },
@@ -114,6 +113,7 @@
   ];
 
   const READY = {
+    "money-bouquet": 18000,
     "juliet-cascade": 26000,
     "blush-lilies": 9800,
     "white-lilies": 9500, "garden-mix": 12000, "pink-lily": 8500,

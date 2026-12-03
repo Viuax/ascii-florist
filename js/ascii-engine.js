@@ -100,6 +100,14 @@
         ambient: false, // background life: rising bubbles, sparkles, glints, bursts of sparks
         motes: null, // "white": the rising bubbles are small white dots instead of rings
         critters: null, // animals sharing the scene: {behind(api, t, dt), front(api, t, dt)} (js/critters.js)
+        // A painting (image URL, same origin) behind the bouquet, covering the whole
+        // canvas. It is turned into dots with the bouquet and forms with it: in
+        // "grow", both start from the glint and finish together.
+        painting: null,
+        // Once formed, the painting comes alive on its own layer under the canvas
+        // (js/painting-motion.js, given this config): only where that script is
+        // loaded, the canvas is fixed or absolutely placed, and motion is welcome.
+        paintingMotion: null,
         interactive: false,
         repelRadius: 95, // soft light bloom behind the characters (0 = off)
         onDone: null,
@@ -119,6 +127,23 @@
     });
 
     const DOT = o.glyph !== "ascii";
+    const painting = o.painting ? Object.assign(new Image(), { src: o.painting }) : null;
+    const paintingReady = () => !!painting && painting.complete && painting.naturalWidth > 0;
+    // the painting over the whole canvas, cropped to fill it (never stretched);
+    // in the time pass it is all "0", which marks its cells apart from the bouquet's
+    function paintPainting(x, mode) {
+      if (!paintingReady() || mode === "mask") return;
+      x.save();
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      if (mode === "time") {
+        x.fillStyle = gray(0);
+        x.fillRect(0, 0, W, H);
+      } else {
+        const iw = painting.naturalWidth, ih = painting.naturalHeight, k = Math.max(W / iw, H / ih);
+        x.drawImage(painting, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
+      }
+      x.restore();
+    }
     const TOTAL = (bouquet.duration || 7.5) * o.speed;
     const GROW = o.form === "grow";
     const RISE = GROW ? 0.75 : o.swirl ? 2.6 : o.scatter ? 1.9 : 1.0 * Math.sqrt(o.speed);
@@ -208,6 +233,7 @@
         const x = c.getContext("2d", { willReadFrequently: true });
         x.setTransform(s, 0, 0, s, ox, oy);
         const P = makePainter(x, mode);
+        paintPainting(x, mode);
         bouquet.draw(P, scene);
         if (o.decorate) o.decorate(P);
         passes[mode] = x.getImageData(0, 0, cw, ch).data;
@@ -269,13 +295,16 @@
             sa: rnd() * TAU, sr: Math.max(W, H) * (0.18 + rnd() * 0.55),
             gi: r * cols + c, ox: 0, oy: 0, dist: false,
             tw: 0, tm: t,
+            bg: !!painting && tm <= 1, // the painting's (time pass 0), not the bouquet's
           });
         }
       }
       grid = new Array(rows * cols);
       for (const c of cells) grid[c.gi] = c;
+      if (painting && paintingReady()) underPainting(cw, ch);
       if (GROW && cells.length) growOrder(mulberry32(77));
       cells.sort((a, b) => a.reveal - b.reveal);
+      paintCells = cells.filter((c) => c.bg);
       endT = cells.length ? cells[cells.length - 1].reveal + RISE : 0;
       if (GROW && cells.length) {
         flashT0 = endT - RISE * 0.4;
@@ -284,23 +313,63 @@
       computeFocus();
     }
 
+    // Under each of the bouquet's cells, the painting's own dot. It grows with the
+    // painting and shows there until the bouquet's dot arrives, so no dark
+    // shape of the bouquet runs ahead of its flowers while everything forms.
+    function underPainting(cw, ch) {
+      const pc = document.createElement("canvas");
+      pc.width = cw;
+      pc.height = ch;
+      const px = pc.getContext("2d", { willReadFrequently: true });
+      paintPainting(px, "color");
+      const pd = px.getImageData(0, 0, cw, ch).data, last = RAMP.length - 1, rnd = mulberry32(99), add = [];
+      for (const top of cells) {
+        if (top.bg) continue;
+        const x0 = Math.floor(top.x), x1 = Math.min(cw, Math.floor(top.x + cellW)), y0 = Math.floor(top.y), y1 = Math.min(ch, Math.floor(top.y + cellH));
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let y = y0; y < y1; y++) for (let x = x0, i = (y * cw + x0) * 4; x < x1; x++, i += 4, n++) {
+          r += pd[i];
+          g += pd[i + 1];
+          b += pd[i + 2];
+        }
+        if (!n) continue;
+        r /= n; g /= n; b /= n;
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (lum < 12) continue;
+        const row = Math.floor(top.gi / cols), col = top.gi - row * cols;
+        const cn = ((row * 131 + col * 71) % 97) / 97;
+        const k = clamp((lum + (cn - 0.5) * 26 - 12) / 230, 0, 1), idx = Math.round(Math.pow(k, 0.85) * last);
+        const gain = Math.min(255 / Math.max(r, g, b), 1.12);
+        const rgb = [r * gain, g * gain, b * gain].map((v) => Math.round(Math.min(255, v)));
+        const u = Object.assign({}, top, {
+          idx, ch: RAMP[idx], rgb, col: `rgb(${rgb.join(",")})`, hi: `rgb(${rgb.map((v) => Math.min(255, v + 70)).join(",")})`,
+          ph: rnd() * 6.28, tm: 0, bg: true, top, under: null,
+        });
+        top.under = u;
+        add.push(u);
+      }
+      for (const u of add) cells.push(u);
+    }
+
     // Grow: each cell's distance from the seed is measured through the picture,
     // so growth runs along leaves and stems and out into the flowers instead of
     // wiping straight across. Petals (late in the time pass) are slower to cross
     // and blank space slower still, so the green grows first and the flowers fill in.
     function growOrder(rnd) {
-      const n = rows * cols, cost = new Uint8Array(n).fill(12);
+      const n = rows * cols;
+      // a painting behind the bouquet grows alongside it, timed on its own
+      const own = cells.filter((c) => !c.bg), back = cells.filter((c) => c.bg);
+      const lead = own.length ? own : cells;
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const c of cells) {
-        cost[c.gi] = 2 + Math.round(clamp(c.tm, 0, 1) * 4);
+      for (const c of lead) {
         if (c.x < x0) x0 = c.x;
         if (c.x > x1) x1 = c.x;
         if (c.y < y0) y0 = c.y;
         if (c.y > y1) y1 = c.y;
       }
       const f = bouquet.growFrom || o.growFrom || { x: 0.5, y: 0.92 }, tx = x0 + (x1 - x0) * f.x, ty = y0 + (y1 - y0) * f.y;
-      let seed = cells[0], best = Infinity;
-      for (const c of cells) {
+      let seed = lead[0], best = Infinity;
+      for (const c of lead) {
         const d = (c.x - tx) * (c.x - tx) + (c.y - ty) * (c.y - ty);
         if (d < best) {
           best = d;
@@ -308,11 +377,31 @@
         }
       }
       seedPt = { x: seed.x + cellW / 2, y: seed.y + cellH / 2 };
-      // shortest paths with small whole-number steps (Dial's buckets)
+      // the bouquet: blank space (and painting) is slow to cross, so growth runs along its shape
+      const cost = new Uint8Array(n).fill(12);
+      for (const c of own) cost[c.gi] = 2 + Math.round(clamp(c.tm, 0, 1) * 4);
+      const span = TOTAL * 0.8;
+      // each part reaches its farthest cell at the end of the span, so both finish together
+      const place = (set, D) => {
+        let mx = 1;
+        for (const c of set) if (D[c.gi] > mx) mx = D[c.gi];
+        for (const c of set) {
+          c.geo = D[c.gi] / mx;
+          c.reveal = o.startDelay + LEAD + Math.pow(c.geo, 0.9) * span + rnd() * 0.035 * span;
+        }
+      };
+      place(own, paths(cost, seed.gi));
+      // the painting: an even spread out from the same glint, to the corners
+      if (back.length) place(back, paths(new Uint8Array(n).fill(2), seed.gi));
+      geoOrder = cells.slice().sort((a, b) => a.geo - b.geo);
+    }
+    // shortest paths over the grid from one cell, with small whole-number steps (Dial's buckets)
+    function paths(cost, from) {
+      const n = rows * cols;
       const D = new Int32Array(n).fill(0x7fffffff), NB = 14 * 12 + 1, buckets = Array.from({ length: NB }, () => []);
       const DR = [-1, -1, -1, 0, 0, 1, 1, 1], DC = [-1, 0, 1, -1, 1, -1, 0, 1], WT = [14, 10, 14, 10, 10, 14, 10, 14];
-      D[seed.gi] = 0;
-      buckets[0].push(seed.gi);
+      D[from] = 0;
+      buckets[0].push(from);
       for (let cur = 0, pending = 1; pending > 0; cur++) {
         const bk = buckets[cur % NB];
         while (bk.length) {
@@ -332,14 +421,7 @@
           }
         }
       }
-      let mx = 1;
-      for (const c of cells) if (D[c.gi] > mx) mx = D[c.gi];
-      const span = TOTAL * 0.8;
-      for (const c of cells) {
-        c.geo = D[c.gi] / mx;
-        c.reveal = o.startDelay + LEAD + Math.pow(c.geo, 0.9) * span + rnd() * 0.035 * span;
-      }
-      geoOrder = cells.slice().sort((a, b) => a.geo - b.geo);
+      return D;
     }
 
     // Animated parts: each frame is drawn and sampled into characters once.
@@ -391,6 +473,36 @@
     let cellsBefore = null, cellsAfter = null, swapped = false;
     let maskPix = null, colorPix = null, threadFrom = 0, threadStrokes = 0, fmodes = new Map();
     let windSet = null, windCells = [], petals = [], lastPetal = 0;
+    let motion = null, motionOn = false, paintCells = [];
+    // can the painting move on its own layer from now on?
+    function livePainting() {
+      if (!o.paintingMotion || reduceMotion || !paintingReady() || !window.PaintingMotion) return false;
+      const pos = getComputedStyle(canvas).position;
+      if (pos !== "fixed" && pos !== "absolute") return false;
+      if (motion === null) motion = window.PaintingMotion.create(canvas, painting, o.paintingMotion) || false;
+      return !!motion;
+    }
+    // How much of each cell a drawing covers (0..1).
+    function coverage(draw) {
+      const cw = Math.ceil(W), ch = Math.ceil(H);
+      const cv = document.createElement("canvas");
+      cv.width = cw;
+      cv.height = ch;
+      const x = cv.getContext("2d", { willReadFrequently: true });
+      x.setTransform(fit.s, 0, 0, fit.s, fit.ox, fit.oy);
+      draw(makePainter(x, "color"));
+      const d = x.getImageData(0, 0, cw, ch).data, out = new Float32Array(rows * cols);
+      for (let r = 0; r < rows; r++) {
+        const y0 = Math.floor(gy + r * cellH), y1 = Math.min(ch, Math.floor(gy + (r + 1) * cellH));
+        for (let c = 0; c < cols; c++) {
+          const x0 = Math.floor(gx + c * cellW), x1 = Math.min(cw, Math.floor(gx + (c + 1) * cellW));
+          let a = 0, n = 0;
+          for (let y = y0; y < y1; y++) for (let xx = x0; xx < x1; xx++, n++) a += d[(y * cw + xx) * 4 + 3];
+          out[r * cols + c] = n ? a / n / 255 : 0;
+        }
+      }
+      return out;
+    }
     // Which cells are flowers: draw the scene with flowers white and everything else black.
     function maskCells(draw) {
       const cw = Math.ceil(W), ch = Math.ceil(H);
@@ -400,8 +512,18 @@
       const x = cv.getContext("2d", { willReadFrequently: true });
       x.setTransform(fit.s, 0, 0, fit.s, fit.ox, fit.oy);
       x.imageSmoothingEnabled = false;
-      // blue channel 200-202 marks a flower and how its threads run (fan / swirl / scatter)
-      const col = (P) => (P.part === "flower" ? `rgb(${P.fid % 256},${Math.floor(P.fid / 256)},${200 + (P.fmode || 0)})` : "#000");
+      // Each flower is painted in its own colour: red and green hold a code for it,
+      // blue (200-203) how its threads run (fan / swirl / scatter) or (203) that it
+      // hangs, like a ribbon, and swings from its top. The codes are spread far
+      // apart and kept in a list, so where two flowers' edges blend, the colour in
+      // between is not mistaken for a third flower.
+      const codes = new Map(); // code -> [flower id, mode]
+      const col = (P) => {
+        if (P.part !== "flower") return "#000";
+        const k = (P.fid * 97) & 0xffff, mode = P.fmode || 0;
+        codes.set(k, [P.fid, mode]);
+        return `rgb(${k & 255},${k >> 8},${200 + mode})`;
+      };
       const P = {
         ctx: x, mode: "mask", part: "other", fid: 0, nextId: 0,
         fill() { x.fillStyle = col(this); x.fill(); },
@@ -411,15 +533,21 @@
       draw(P);
       // cell -> id of the flower or leaf covering it (fully covered pixels only)
       const d = x.getImageData(0, 0, cw, ch).data, map = new Map();
-      maskPix = { d, cw, ch };
+      // the flower a pixel belongs to, or -1
+      const idAt = (i) => {
+        const e = d[i + 2] >= 200 && d[i + 2] <= 203 && codes.get(d[i] + d[i + 1] * 256);
+        return e && e[1] === d[i + 2] - 200 ? e[0] : -1;
+      };
+      maskPix = { d, cw, ch, idAt };
+      for (const [id, mode] of codes.values()) fmodes.set(id, mode);
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]]) {
             const px = Math.min(cw - 1, Math.floor(gx + (c + fx) * cellW)), py = Math.min(ch - 1, Math.floor(gy + (r + fy) * cellH));
             const i = (py * cw + px) * 4;
-            if (d[i + 2] >= 200 && d[i + 2] <= 202) {
-              map.set(r * cols + c, d[i] + d[i + 1] * 256);
-              fmodes.set(d[i] + d[i + 1] * 256, d[i + 2] - 200);
+            const id = idAt(i);
+            if (id >= 0) {
+              map.set(r * cols + c, id);
               break;
             }
           }
@@ -455,6 +583,18 @@
         g.ph = Math.abs(h) * 6.283;
         g.w = 1.3 + Math.abs(h2) * 0.9;
         g.amp = 0.045 + Math.abs(h2) * 0.035; // radians: a few degrees
+        if (fmodes.get(id) === 3) {
+          // a hanging ribbon swings from where it is tied, a little quicker, longer ones less far
+          let sx = 0, n = 0;
+          for (const c of g.cells) if (c.y < g.top + cellH * 4) {
+            sx += c.x + cellW / 2;
+            n++;
+          }
+          g.px = n ? sx / n : g.cx;
+          g.py = g.top;
+          g.w = 1.7 + Math.abs(h2) * 1.1;
+          g.amp = (0.035 + Math.abs(h2) * 0.025) * Math.min(1.4, (H * 0.25) / Math.max(1, g.bot - g.top));
+        }
         g.cos = 1;
         g.sin = 0;
       }
@@ -472,8 +612,7 @@
       const scale = clamp(Math.min(W, H) / 700, 0.55, 1.6);
       const idAt = (x, y) => {
         if (x < 0 || y < 0 || x >= cw || y >= ch) return -1;
-        const i = (y * cw + x) * 4;
-        return md[i + 2] >= 200 && md[i + 2] <= 202 ? md[i] + md[i + 1] * 256 : -1;
+        return maskPix.idAt((y * cw + x) * 4);
       };
       // how many strokes the whole picture can afford
       let area = 0;
@@ -585,6 +724,14 @@
           x.font = ctx.font;
           x.textBaseline = "top";
           for (const c of g.cells) {
+            if (motionOn) {
+              // over the moving painting a swaying flower carries its own dark ground,
+              // so the painting shows where it moves away from, not through it
+              if (!c.back) c.back = `rgb(${c.rgb.map((v) => Math.round(v * 0.3)).join(",")})`;
+              x.globalAlpha = 1;
+              x.fillStyle = c.back;
+              x.fillRect(c.x, c.y, cellW, cellH);
+            }
             x.globalAlpha = dim && !c.edge ? dimIn : 1;
             x.fillStyle = c.col;
             glyph(x, c.ch, c.x, c.y, c.idx);
@@ -766,10 +913,13 @@
         n++;
       }
     }
+    // where effects rise from: the picture's cells (and the moving painting's, which have left them)
+    const fxPool = () => (motionOn && paintCells.length && Math.random() < 0.55 ? paintCells : cells);
     const pickCell = (n, better) => {
-      let best = cells[Math.floor(Math.random() * cells.length)];
+      const pool = fxPool();
+      let best = pool[Math.floor(Math.random() * pool.length)];
       for (let i = 1; i < n; i++) {
-        const c = cells[Math.floor(Math.random() * cells.length)];
+        const c = pool[Math.floor(Math.random() * pool.length)];
         if (better(c, best)) best = c;
       }
       return best;
@@ -787,7 +937,7 @@
       let n = 5 * areaK() * dt;
       for (; n > 0; n -= 1) {
         if (Math.random() >= n) continue;
-        const c = cells[Math.floor(Math.random() * cells.length)];
+        const pool = fxPool(), c = pool[Math.floor(Math.random() * pool.length)];
         sparkAround(c.x + cellW / 2, c.y + cellH / 2, t, 1, 26 * k);
       }
       if (t > FX.nextGlint) {
@@ -823,7 +973,7 @@
       ctx.lineWidth = 1;
       for (let i = FX.bubbles.length - 1; i >= 0; i--) {
         const b = FX.bubbles[i];
-        if (b.breath !== front) continue;
+        if ((b.breath || !!painting) !== front) continue;
         if (t < b.born) continue;
         b.y -= b.vy * dt;
         if (b.y < -14) {
@@ -972,6 +1122,7 @@
       for (let i = a; i < geoOrder.length; i++) {
         const c = geoOrder[i];
         if (c.geo > F) break;
+        if (c.top && c.top.on) continue;
         ctx.globalAlpha = 0.7 * Math.sin(((c.geo - lo) / BAND) * Math.PI);
         glyph(ctx, c.ch, c.x, c.y, c.idx);
       }
@@ -1126,11 +1277,21 @@
       const A = o.alive;
       const scene = bouquet.build(mulberry32(bouquet.seed || 1));
       A.swap(false);
+      motionOn = livePainting(); // then the painting leaves this canvas
       try {
         cellsAfter = sampleFrame((P) => {
+          paintPainting(P.ctx, "color");
           bouquet.draw(P, scene);
           if (o.decorate) o.decorate(P);
         }, { x: -1e4, y: -1e4, w: 2e4, h: 2e4 }, 12, (d) => (colorPix = d));
+        if (motionOn) {
+          // the bouquet keeps the cells it mostly covers; the moving painting takes the rest
+          const own = coverage((P) => {
+            bouquet.draw(P, scene);
+            if (o.decorate) o.decorate(P);
+          });
+          cellsAfter = cellsAfter.filter((c) => own[c.gi] > 0.5);
+        }
         windSet = A.breeze ? maskCells((P) => bouquet.draw(P, scene)) : null;
       } finally {
         A.swap(true);
@@ -1158,8 +1319,18 @@
       buildGroupPictures();
       maskPix = colorPix = null; // only needed while building
       computeFocus();
+      if (motionOn) {
+        // the moving painting takes over its cells, around the bouquet's; it also
+        // runs under the swaying flowers, to show wherever they move away from
+        const covered = new Uint8Array(rows * cols);
+        for (const c of cells) if (!windSet || !windSet.has(c.gi)) covered[c.gi] = 255;
+        motion.layout({ W, H, dpr, cell: cellW, gx, gy, cols, rows, covered, glow: o.glow });
+        motion.show();
+      }
     }
     function unswap() {
+      if (motion) motion.hide();
+      motionOn = false;
       if (cellsBefore) cells = cellsBefore;
       resetAlive();
       wctx.clearRect(0, 0, W, H);
@@ -1188,6 +1359,8 @@
     }
 
     function drawLayer(c) {
+      if (c.top && c.top.on) return; // the bouquet's dot is here now
+      if (c.under) clearLayerCell(c); // take the painting's dot away from under it
       lctx.fillStyle = c.col;
       glyph(lctx, c.ch, c.x, c.y, c.idx, 1, true);
     }
@@ -1201,9 +1374,13 @@
       active = [];
       twinkles = [];
       ptr = 0;
-      for (const c of cells) c.tw = 0;
+      for (const c of cells) {
+        c.tw = 0;
+        c.on = false;
+      }
       while (ptr < cells.length && cells[ptr].reveal <= t) {
         const c = cells[ptr++];
+        c.on = true;
         if (t - c.reveal >= RISE) drawLayer(c);
         else active.push(c);
       }
@@ -1218,7 +1395,10 @@
       lastT = t;
 
       const born0 = ptr;
-      while (ptr < cells.length && cells[ptr].reveal <= t) active.push(cells[ptr++]);
+      while (ptr < cells.length && cells[ptr].reveal <= t) {
+        cells[ptr].on = true;
+        active.push(cells[ptr++]);
+      }
       if (GROW && !reduceMotion) {
         if (ptr > born0) growSparks(born0, ptr, t, dt);
         // it starts with a glint and a puff of sparkles where the picture will grow from
@@ -1291,6 +1471,7 @@
       // characters still rising into place
       const rise = cellH * 3.2;
       for (const c of active) {
+        if (c.top && c.top.on) continue;
         const p = (t - c.reveal) / RISE;
         const e = easeOut(p);
         if (p < 0.72) {
@@ -1486,11 +1667,18 @@
     }
     window.addEventListener("resize", onResize);
 
-    build();
-    if (reduceMotion) {
-      o.twinkle = false;
-      start(endT + 0.01);
-    } else start(0);
+    function begin() {
+      build();
+      if (reduceMotion) {
+        o.twinkle = false;
+        start(endT + 0.01);
+      } else start(0);
+    }
+    // with a painting, start once it has loaded (or failed: then the bouquet alone)
+    if (painting && !paintingReady()) {
+      painting.addEventListener("load", begin, { once: true });
+      painting.addEventListener("error", begin, { once: true });
+    } else begin();
 
     return {
       replay() {
@@ -1529,6 +1717,7 @@
       },
       destroy() {
         destroyed = true;
+        if (motion) motion.destroy();
         cancelAnimationFrame(raf);
         window.removeEventListener("resize", onResize);
       },
