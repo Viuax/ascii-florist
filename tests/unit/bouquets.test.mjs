@@ -31,7 +31,17 @@ for (const id of ids) {
 }
 
 test("catalog_order", () => {
-  assert.deepEqual(globalThis.Catalog?.ORDER, ["white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"]);
+  assert.deepEqual(globalThis.Catalog?.ORDER, ["juliet-cascade", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"]);
+});
+test("juliet_cascade_staging", () => {
+  // black stage, white drifting dots, two blue morphos (also on phones), finer dots
+  const b = globalThis.BOUQUETS["juliet-cascade"];
+  assert.equal(b.motes, "white");
+  assert.deepEqual(b.critters, { fish: false, pigeon: false, morphos: 2, monarchs: 0, phoneAll: true });
+  assert.ok(b.cellScale > 0 && b.cellScale < 1);
+  assert.equal(b.threads, false);
+  const kinds = new Set(b.build(mulberry32(b.seed)).items.map((i) => i.kind));
+  for (const k of ["juliet", "peony", "orchid", "lotv", "delph", "ribbon", "silkWrap"]) assert.ok(kinds.has(k), k);
 });
 test("catalog_fallback", () => {
   assert.equal(globalThis.Catalog.get("nope").id, "white-lilies");

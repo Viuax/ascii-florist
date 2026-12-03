@@ -8,7 +8,7 @@ export function load(rel) {
   if (fs.existsSync(p)) vm.runInThisContext(fs.readFileSync(p, "utf8"), { filename: rel });
 }
 export function loadAll() {
-  for (const f of ["js/share.js", "js/flora.js", "js/catalog.js"]) load(f);
+  for (const f of ["js/share.js", "js/flora.js", "js/catalog.js", "js/shop-data.js", "js/flora-shop.js", "js/flora-gifts.js", "js/flora-wraps.js", "js/compose.js"]) load(f);
   for (const f of fs.readdirSync(new URL("js/bouquets/", root)).filter((f) => f.endsWith(".js"))) load("js/bouquets/" + f);
 }
 export function mulberry32(a) {

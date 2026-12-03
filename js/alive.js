@@ -1,8 +1,9 @@
 /*
  * Alive: how bouquets form and move once formed.
  *   AsciiBloom.create(canvas, Alive.options(bouquet, {...your options}))
- * Characters swirl in from all over the screen and every part forms
- * together. Then each flower and leaf nods in a soft breeze, a few petals
+ * A glint flashes and the bouquet grows out of it, green first, then the
+ * flowers, shedding sparkles; a bright wave runs over it once it has formed,
+ * while bubbles drift up behind. Then each flower and leaf nods in a soft breeze, a few petals
  * drift off, and gifts move: the plush waves, candles flicker, balloons
  * bob, butterflies flap, ring boxes glint.
  */
@@ -15,7 +16,7 @@
   // flower's drawing (a peony's rose heart) stays part of that flower.
   // Threads fan out from the centre (0), swirl round it like rose petals (1),
   // or scatter in short strokes like little florets (2).
-  const SWIRL = new Set(["rose", "peony", "ranunculus", "gardenia", "carnation"]);
+  const SWIRL = new Set(["rose", "pink-rose", "peony", "ranunculus", "gardenia", "carnation"]);
   const SCATTER = new Set(["hydrangea", "babys-breath", "babysBreath", "lavender"]);
   const tag = (fn, mode) => function (P) {
     if (P.part === "flower") return fn.apply(this, arguments);
@@ -130,13 +131,27 @@
     return out;
   }
 
+  // A bouquet can set its own staging: where it grows from (growFrom), the
+  // look of the drifting specks (motes), finer dots (cellScale), less glow,
+  // no fibres over the petals (threads: false), and animals to share the
+  // scene (critters: options for js/critters.js, used where it is loaded).
+  function stage(b) {
+    const out = {};
+    if (!b) return out;
+    if (b.growFrom) out.growFrom = b.growFrom;
+    if (b.motes) out.motes = b.motes;
+    if (b.cellScale) out.cellScale = b.cellScale;
+    if (b.glow != null) out.glow = b.glow;
+    if (b.critters && root.Critters) out.critters = root.Critters.create(b.critters);
+    return out;
+  }
+
   function options(bouquet, extra) {
     return Object.assign({
-      scatter: true,
-      swirl: Math.PI * 2,
-      scatterOrder: 0.08, // wrap, flowers and gifts all form together
-      alive: { breeze: true, swap: (withMoving) => (still = !withMoving), sprites: (scene) => sprites(scene, bouquet) },
-    }, extra);
+      form: "grow", // a glint, then the bouquet grows out of it along its own shape
+      ambient: true, // bubbles rise, sparkles and glints come and go, now and then a burst of sparks
+      alive: { breeze: true, swap: (withMoving) => (still = !withMoving), sprites: (scene) => sprites(scene, bouquet), threads: !(bouquet && bouquet.threads === false) },
+    }, stage(bouquet), extra);
   }
 
   root.Alive = { options, sprites };

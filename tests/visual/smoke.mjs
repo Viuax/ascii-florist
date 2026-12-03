@@ -57,7 +57,7 @@ for (const c of cases) {
       await page.goto(new URL(typeof c.url === "function" ? await c.url(ctx) : c.url, BASE).href);
       await new Promise((r) => setTimeout(r, c.waitMs ?? 3000));
       if (c.lit !== false) {
-        const r = await litRatio(page, c.canvas || "canvas");
+        const r = await litRatio(page, c.canvas || "canvas:not([hidden])");
         if (r < 0.02) throw new Error(`canvas lit ratio ${r.toFixed(4)} < 0.02`);
       }
       const sw = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);

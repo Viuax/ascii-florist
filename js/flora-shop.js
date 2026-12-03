@@ -202,6 +202,7 @@
     coral: { deep: [140, 44, 24], mid: [240, 118, 86], lip: [255, 196, 168] },
     blush: { deep: [150, 64, 86], mid: [236, 156, 176], lip: [252, 216, 224] },
     cream: { deep: [176, 170, 140], mid: [244, 240, 222], lip: [255, 255, 248] },
+    pink: { deep: [214, 110, 140], mid: [250, 168, 192], lip: [255, 222, 232] },
   };
   const GARDENIA_GUARD = {
     layers: [{ n: 6, len: 1, wid: 0.7, shape: "round", cols: [[196, 196, 170], [246, 244, 230], [255, 255, 250]] }],
@@ -652,6 +653,7 @@
 
   const KINDS = {
     rose: roseKind("red"),
+    "pink-rose": roseKind("pink"),
     peony: roseKind("blush", PEONY_GUARD),
     ranunculus: radial(RANUNCULUS),
     gardenia: roseKind("cream", GARDENIA_GUARD),

@@ -66,22 +66,22 @@
   <script src="js/flora.js"></script>
   <script src="js/bouquets/garden-mix.js"></script>
   <script src="js/alive.js"></script>
+  <script src="js/critters.js"></script>
   <script>
     (function () {
       const fades = document.querySelectorAll(".fade");
       const narrow = () => innerWidth <= 820;
-      // the intro keeps its own fly-in; once formed, the flowers sway in a breeze
+      // grows out of a glint like the reel; once formed, the flowers sway in a breeze
       const engine = (window.__engine = AsciiBloom.create(document.getElementById("stage"), Alive.options(BOUQUETS["garden-mix"], {
         bouquet: BOUQUETS["garden-mix"],
-        scatter: true,
-        swirl: 0,
-        scatterOrder: 0.5,
         interactive: true,
         speed: 0.75,
         startDelay: 0.9,
         padding: 0,
         fitWidth: narrow() ? 0.62 : 1,
         reserveBottom: () => (narrow() ? 200 : 0),
+        // a betta behind the flowers, a white pigeon flying over, butterflies settling on them
+        critters: Critters.create({ avoid: () => [...document.querySelectorAll(".side")].map((el) => el.getBoundingClientRect()) }),
         onDone: () => fades.forEach((el) => el.classList.add("show")),
       })));
       document.getElementById("again").addEventListener("click", () => {

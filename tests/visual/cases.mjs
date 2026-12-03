@@ -32,7 +32,7 @@ export const cases = [
       await page.reload();
       await sleep(1500);
       const cards = await page.$$eval('[data-kind="flower"]', (e) => e.length);
-      assert(cards === 26, "26 flower cards, got " + cards);
+      assert(cards === 27, "27 flower cards, got " + cards);
       assert(await page.$eval("#buy", (b) => b.disabled), "buy disabled with no flowers");
       for (let i = 0; i < 3; i++) await tap(page, '[data-kind="flower"][data-id="rose"] [data-act="inc"]');
       await tap(page, '[data-kind="flower"][data-id="daisy"] canvas');
@@ -167,7 +167,7 @@ export const cases = [
       assert(a.threads >= 8 && a.strokes > 2000, "flowers are drawn in fine threads: " + JSON.stringify(a));
       const g = await page.evaluate(() => window.__engine.grid);
       assert(g && g.glyph === "dot" && g.cellW === g.cellH && g.cellH <= 6, "drawn in fine dots: " + JSON.stringify(g));
-      const grab = () => page.$eval("canvas", (c) => Array.from(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 64 === 0)));
+      const grab = () => page.$eval("#stage", (c) => Array.from(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 64 === 0)));
       const x = await grab();
       await sleep(700);
       const y = await grab();
@@ -184,6 +184,22 @@ export const cases = [
     check: async (page) => {
       const a = await page.evaluate(() => window.__engine.alive);
       assert(a && a.breeze > 50 && a.sprites === 0, "ready-made tulips sway: " + JSON.stringify(a));
+    },
+  },
+  {
+    name: "bloom-backdrop",
+    url: () => "bloom.html?d=" + custom({ f: { "pink-rose": 5, lily: 2 }, w: "rolled", r: "satin", g: { hero: "l" } }, { m: "hi", bg: "starry" }),
+    waitMs: 5000,
+    check: async (page) => {
+      const r = await page.evaluate(() => {
+        const c = document.querySelector("#backdrop");
+        if (!c) return null;
+        const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+        let lit = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4 * 97) { n++; if (d[i] + d[i + 1] + d[i + 2] > 60) lit++; }
+        return { lit: lit / n, behind: getComputedStyle(c).zIndex < getComputedStyle(document.querySelector("#stage")).zIndex || getComputedStyle(c).zIndex === "auto" };
+      });
+      assert(r && r.lit > 0.05, "starry backdrop painted behind the bouquet: " + JSON.stringify(r));
     },
   },
   {
@@ -298,8 +314,8 @@ export const cases = [
     lit: false,
     check: async (page) => {
       const hrefs = await page.$$eval(".card", (els) => els.map((e) => e.getAttribute("href")));
-      const ids = ["white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"];
-      assert(hrefs.length === 6, `expected 6 cards, got ${hrefs.length}`);
+      const ids = ["juliet-cascade", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"];
+      assert(hrefs.length === 8, `expected 8 cards, got ${hrefs.length}`);
       assert(JSON.stringify(hrefs) === JSON.stringify(ids.map((i) => "send.html?b=" + i)), "card hrefs: " + hrefs.join(","));
       await page.evaluate(() => document.querySelector(".card:last-child").scrollIntoView());
       await new Promise((r) => setTimeout(r, 6000));

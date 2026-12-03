@@ -8,7 +8,7 @@ const D = globalThis.ShopData;
 const S = globalThis.FlowerShare;
 
 test("catalog_shape", () => {
-  assert.equal(D.FLOWERS.length, 26);
+  assert.equal(D.FLOWERS.length, 27);
   for (const id of ["sweet-pea", "freesia", "poppy", "cosmos", "gardenia", "ranunculus"]) assert.ok(D.FLOWER[id], id);
   const cats = new Set(D.CATEGORIES.map((c) => c.id));
   const ids = new Set();
@@ -20,7 +20,7 @@ test("catalog_shape", () => {
     assert.ok(f.name && f.blurb && f.size > 0, f.id);
   }
   for (const c of D.CATEGORIES) assert.ok(D.FLOWERS.some((f) => f.cat === c.id), c.id + " empty");
-  assert.equal(D.WRAPS.length, 8);
+  assert.equal(D.WRAPS.length, 11);
   assert.equal(D.RIBBONS.length, 6);
   assert.equal(D.SHAPES.length, 3);
   for (const id of ["chocolates", "teddy", "polar", "panda", "bunny", "kitten", "perfume", "macarons", "candle", "jewelry", "champagne", "balloon", "bag", "butterfly", "pearls", "banner"]) assert.ok(D.GIFT[id], id);
@@ -154,4 +154,24 @@ test("compose_layout", async () => {
     const list = { wrap: "WRAPS", ribbon: "RIBBONS", shape: "SHAPES", gift: "GIFTS" }[k];
     for (const it of globalThis.ShopData[list]) assert.ok(C.portrait(k, it.id), k + " " + it.id);
   }
+});
+
+test("new_catalog_items", () => {
+  assert.ok(D.FLOWER["pink-rose"], "pink garden rose");
+  assert.ok(D.WRAP.rolled && D.WRAP.rolled.style === "rolled", "black rolled petal wrap");
+  assert.ok(D.WRAP.trim && D.WRAP.trim.style === "trim", "white wrap with black trim");
+  assert.ok(D.WRAP.pearl && D.WRAP.pearl.style === "fan", "white and pink fan wrap");
+  assert.ok(D.GIFT.hero && D.GIFT.hero.group === "plush", "original hero plush, one per bouquet");
+  assert.ok(D.READY["blush-lilies"] > 0, "ready-made blush lilies & roses has a price");
+  assert.ok(D.READY["juliet-cascade"] > 0, "ready-made Juliet & orchid cascade has a price");
+  assert.deepEqual(D.BACKDROPS.map((b) => b.id), ["none", "gold", "swan", "swans", "starry"]);
+});
+
+test("backdrop_travels_with_the_item", () => {
+  const q = D.quote({ c: { f: { rose: 2 } }, m: "hi", bg: "starry" }, S.clampNote);
+  assert.equal(q.item.bg, "starry");
+  assert.equal(D.quote({ b: "tulips", bg: "swan" }, S.clampNote).item.bg, "swan");
+  assert.equal(D.quote({ c: { f: { rose: 2 } }, bg: "nope" }, S.clampNote).item.bg, undefined, "unknown backdrop dropped");
+  assert.equal(D.quote({ c: { f: { rose: 2 } }, bg: "none" }, S.clampNote).item.bg, undefined, "plain night needs no field");
+  assert.equal(q.total, D.quote({ c: { f: { rose: 2 } }, m: "hi" }, S.clampNote).total, "backgrounds are free");
 });

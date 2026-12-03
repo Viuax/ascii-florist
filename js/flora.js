@@ -484,7 +484,7 @@
       halo.push(T(Math.cos(a) * r.R * 1.1, Math.sin(a) * r.R * 1.1, r.R * 0.04));
     }
     path(ctx, halo);
-    P.fill(rgb(18, 0, 4), r.t);
+    P.fill(rgb(col.deep[0] * 0.28, col.deep[1] * 0.28, col.deep[2] * 0.28), r.t); // red: (18,0,3) as before
     const petals = r.petals.slice().sort((a, b) => b.ring - a.ring); // outer first
     for (const p of petals) {
       const ro = p.ring * r.R, ri = ro * 0.55;
@@ -517,7 +517,7 @@
         ctx.lineWidth = r.R * 0.035;
         ctx.stroke();
         path(ctx, pts);
-        ctx.strokeStyle = "rgba(0,0,0,0.6)";
+        ctx.strokeStyle = `rgba(${(col.deep[0] * 0.45) | 0},${(col.deep[1] * 0.45) | 0},${(col.deep[2] * 0.45) | 0},0.6)`; // near-black for red, rosy for pink
         ctx.lineWidth = Math.max(1.2, r.R * 0.022);
         ctx.stroke();
       });

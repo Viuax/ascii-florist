@@ -145,6 +145,114 @@
       },
     },
 
+    // glossy sheets rolled into curls around a white tissue lining (owner's reference)
+    rolled: {
+      horn(P, x, y, ang, L, W, c, t) {
+        sheet(P, x, y, ang, L, W, c, t, 0.05);
+        const dx = Math.cos(ang), dy = Math.sin(ang);
+        const tx = x + dx * L * 0.97, ty = y + dy * L * 0.97;
+        // the rolled lip: an oval opening, its inside catching the light
+        P.ctx.beginPath();
+        P.ctx.ellipse(tx, ty, W * 0.5, W * 0.2, ang + Math.PI / 2, 0, TAU);
+        P.fill(lin(tx - W / 2, ty, tx + W / 2, ty, [[0, c3(c, 0.6)], [0.5, rgb(150, 150, 160)], [1, c3(c, 0.7)]]), t + 0.01);
+        P.detail(() => {
+          P.ctx.strokeStyle = "rgba(255,255,255,0.55)";
+          P.ctx.lineWidth = Math.max(2, W * 0.04);
+          P.ctx.beginPath();
+          P.ctx.ellipse(tx, ty, W * 0.5, W * 0.2, ang + Math.PI / 2, Math.PI, TAU);
+          P.ctx.stroke();
+          // a glossy streak down the sheet
+          P.ctx.strokeStyle = "rgba(255,255,255,0.3)";
+          P.ctx.lineWidth = Math.max(2, W * 0.06);
+          P.ctx.beginPath();
+          P.ctx.moveTo(x + dx * L * 0.2 - dy * W * 0.15, y + dy * L * 0.2 + dx * W * 0.15);
+          P.ctx.lineTo(x + dx * L * 0.85 - dy * W * 0.25, y + dy * L * 0.85 + dx * W * 0.25);
+          P.ctx.stroke();
+        });
+      },
+      back(P, w) {
+        const { C, a, b } = w, n = 9, R = Math.max(a, b) * 1.28;
+        for (let i = 0; i < n; i++) {
+          const ang = -Math.PI - 0.45 + ((Math.PI + 0.9) * (i + 0.5)) / n;
+          const ax = C.x + Math.cos(ang) * a * 0.2, ay = C.y + Math.sin(ang) * b * 0.2;
+          let L = R * (0.92 + hash(i * 5) * 0.12);
+          if (Math.cos(ang) < -0.01) L = Math.min(L, (ax - 14) / -Math.cos(ang));
+          if (Math.cos(ang) > 0.01) L = Math.min(L, (986 - ax) / Math.cos(ang));
+          if (Math.sin(ang) < -0.01) L = Math.min(L, (ay - 14) / -Math.sin(ang));
+          STYLES.rolled.horn(P, ax, ay, ang, L, a * 0.5, w.color.map((v) => v * (i % 2 ? 1.25 : 1)), w.t);
+        }
+        // white tissue lining around the flowers
+        P.ctx.beginPath();
+        P.ctx.ellipse(C.x, C.y + b * 0.1, a * 1.02, b * 1.0, 0, 0, TAU);
+        P.fill((ctx) => {
+          const g = ctx.createRadialGradient(C.x, C.y, a * 0.3, C.x, C.y + b * 0.1, a * 1.02);
+          g.addColorStop(0, c3(w.c2, 0.55));
+          g.addColorStop(1, c3(w.c2, 0.95));
+          return g;
+        }, w.t + 0.01);
+      },
+      front(P, w) {
+        const { C, a, b } = w;
+        skirt(P, w, w.color, C.x - a * 0.5, C.x + a * 0.5, C.y + b * 0.9, a * 0.6);
+        for (const sd of [-1, 1]) STYLES.rolled.horn(P, C.x + sd * a * 0.1, C.y + b * 1.05, Math.PI / 2 + sd * 1.15, a * 0.95, a * 0.42, w.color, w.t + 0.02);
+      },
+    },
+
+    // white sheets edged in black that curl into loops at the bottom (owner's reference)
+    trim: {
+      edged(P, x, y, ang, L, W, w, t) {
+        sheet(P, x, y, ang, L, W, w.color, t, 0.06);
+        const dx = Math.cos(ang), dy = Math.sin(ang), px = -dy, py = dx;
+        const at = (u, v) => ({ x: x + dx * u + px * v, y: y + dy * u + py * v });
+        P.detail(() => {
+          const ctx = P.ctx;
+          ctx.strokeStyle = c3(w.c2);
+          ctx.lineWidth = Math.max(3, W * 0.07);
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+          const pts = [at(0, -W * 0.22), at(L * 0.94, -W / 2), at(L, 0), at(L * 0.98, W / 2), at(0, W * 0.22)];
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (const q of pts.slice(1)) ctx.lineTo(q.x, q.y);
+          ctx.stroke();
+        });
+      },
+      back(P, w) {
+        const { C, a, b } = w, R = Math.max(a, b) * 1.3;
+        for (const [n, k, off] of [[7, 1.08, 0.5], [8, 0.96, 0]]) {
+          for (let i = 0; i < n; i++) {
+            const ang = -Math.PI - 0.42 + ((Math.PI + 0.84) * (i + off + 0.25)) / n;
+            const ax = C.x + Math.cos(ang) * a * 0.18, ay = C.y + Math.sin(ang) * b * 0.18;
+            let L = R * k;
+            if (Math.cos(ang) < -0.01) L = Math.min(L, (ax - 14) / -Math.cos(ang));
+            if (Math.cos(ang) > 0.01) L = Math.min(L, (986 - ax) / Math.cos(ang));
+            if (Math.sin(ang) < -0.01) L = Math.min(L, (ay - 14) / -Math.sin(ang));
+            STYLES.trim.edged(P, ax, ay, ang, L, a * 0.55, w, w.t);
+          }
+        }
+        innerShadow(P, w);
+      },
+      front(P, w) {
+        const { C, a, b, bind } = w;
+        // a white sleeve with a black edge
+        const sl = [{ x: C.x - a * 0.42, y: C.y + b * 0.92 }, { x: C.x + a * 0.42, y: C.y + b * 0.92 }, { x: bind.x + 60, y: w.bottom }, { x: bind.x - 60, y: w.bottom }];
+        path(P.ctx, sl);
+        P.fill(lin(sl[0].x, 0, sl[1].x, 0, [[0, c3(w.color, 0.82)], [0.5, c3(w.color, 1)], [1, c3(w.color, 0.85)]]), w.t);
+        edge(P, sl, 0.9, Math.max(3, a * 0.03));
+        // loops curling along the lower rim
+        const n = 9;
+        for (let i = 0; i < n; i++) {
+          const th = Math.PI * 0.12 + (Math.PI * 0.76 * i) / (n - 1);
+          const cx = C.x + Math.cos(th) * a * 1.0, cy = C.y + b * 0.15 + Math.sin(th) * b * 0.98, r = a * 0.075;
+          P.ctx.beginPath();
+          P.ctx.arc(cx, cy, r, 0, TAU);
+          P.fill(c3(w.color, 0.95), w.t + 0.02);
+          P.ctx.beginPath();
+          P.ctx.arc(cx, cy, r, 0, TAU);
+          P.stroke(c3(w.c2), w.t + 0.02, Math.max(3, a * 0.022));
+        }
+      },
+    },
+
     // classic cone (the original wrap)
     cone: {
       geo(w) {

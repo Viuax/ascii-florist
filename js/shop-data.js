@@ -16,6 +16,7 @@
   // size: head size relative to a rose; filler: drawn as sprays around the heads.
   const FLOWERS = [
     { id: "rose", name: "Rose", cat: "romantic", price: 600, size: 1, blurb: "Velvet red, the classic way to say it." },
+    { id: "pink-rose", name: "Garden rose", cat: "romantic", price: 700, size: 1, blurb: "Soft pink petals in a full, romantic cup." },
     { id: "peony", name: "Peony", cat: "romantic", price: 1200, size: 1.3, blurb: "Big, ruffled, blush pink and a little extravagant." },
     { id: "ranunculus", name: "Ranunculus", cat: "romantic", price: 700, size: 0.85, blurb: "Paper-thin petals in tight coral swirls." },
     { id: "carnation", name: "Carnation", cat: "romantic", price: 350, size: 0.85, blurb: "Frilled edges, long-lasting, soft pink." },
@@ -52,6 +53,9 @@
     { id: "newsprint", name: "Paris newsprint", price: 500, style: "news", color: [218, 214, 200], blurb: "Printed sheets wrapped loose, like a Paris flower market." },
     { id: "cream", name: "Cream tulle cloud", price: 900, style: "ruffle", color: [246, 238, 222], c2: [252, 250, 244], blurb: "Puffs of soft tulle all around, a ruffled sleeve." },
     { id: "black", name: "Black hat box", price: 1800, style: "box", color: [58, 56, 62], c2: [228, 188, 98], blurb: "Flowers set into a round black box with a gold rim." },
+    { id: "pearl", name: "Pearl pink fan", price: 1200, style: "fan", color: [250, 246, 244], c2: [246, 196, 210], blurb: "White sheets fanned out with a pale pink layer, tied with a satin bow." },
+    { id: "rolled", name: "Black rolled petals", price: 1500, style: "rolled", color: [40, 38, 44], c2: [244, 244, 246], blurb: "Glossy black sheets rolled into curls, lined with white tissue." },
+    { id: "trim", name: "White with black trim", price: 1400, style: "trim", color: [248, 248, 246], c2: [26, 26, 30], blurb: "White sheets edged in black that curl into loops." },
     { id: "cellophane", name: "Clear polka sleeve", price: 400, style: "clear", color: [214, 234, 244], blurb: "A crisp see-through sleeve with white polka dots." },
   ];
 
@@ -79,6 +83,7 @@
     { id: "polar", sect: "plush", group: "plush", name: "Polar bear", blurb: "Snow-white, extra fluffy, with a blue bow.", variants: sizes(3900, 6900) },
     { id: "panda", sect: "plush", group: "plush", name: "Panda", blurb: "Black-and-white cuddles and patchy eyes.", variants: sizes(3900, 6900) },
     { id: "bunny", sect: "plush", group: "plush", name: "Bunny", blurb: "Long ears, pink nose, soft as a cloud.", variants: sizes(3200, 5900) },
+    { id: "hero", sect: "plush", group: "plush", name: "Headphone hero", blurb: "A chubby little hero in red and blue, cape on, music up.", variants: sizes(3600, 6600, 12500) },
     { id: "kitten", sect: "plush", group: "plush", name: "Kitten", blurb: "A grey tabby with whiskers and a lavender bow.", variants: sizes(3200, 5900) },
     { id: "chocolates", sect: "gift", name: "Chocolates", blurb: "Hand-finished truffles.",
       variants: [{ id: "s", name: "Truffle box · 9", price: 2500 }, { id: "l", name: "Heart box · 24", price: 4500 }] },
@@ -109,11 +114,21 @@
   ];
 
   const READY = {
+    "juliet-cascade": 26000,
+    "blush-lilies": 9800,
     "white-lilies": 9500, "garden-mix": 12000, "pink-lily": 8500,
     "red-roses": 9000, "spider-lily": 8000, tulips: 7000,
   };
 
   const RULES = { maxStems: 40, maxPerFlower: 24 };
+  // Optional backgrounds behind the bouquet (free). Drawn by js/backdrops.js.
+  const BACKDROPS = [
+    { id: "none", name: "Night" },
+    { id: "gold", name: "Golden mosaic" },
+    { id: "swan", name: "Swan lake" },
+    { id: "swans", name: "Two swans" },
+    { id: "starry", name: "Starry night" },
+  ];
   const DEFAULT_SPEC = { f: {}, w: "blush", r: "silk", s: "round", g: {} };
 
   const byId = (list) => Object.fromEntries(list.map((x) => [x.id, x]));
@@ -175,6 +190,7 @@
     const n = {};
     for (const k of ["to", "m", "from"]) if (note[k]) n[k] = note[k];
     if (note.env && note.env !== "cream") n.env = note.env;
+    if (BACKDROPS.some((b) => b.id === item.bg && b.id !== "none")) n.bg = item.bg;
     if (typeof item.b === "string" && READY[item.b]) {
       return { item: Object.assign({ b: item.b }, n), lines: [{ kind: "ready", id: item.b, qty: 1, unit: READY[item.b], amount: READY[item.b] }], total: READY[item.b] };
     }
@@ -190,7 +206,7 @@
   const money = (v) => "₮" + Math.round(v).toLocaleString("en-US");
 
   root.ShopData = {
-    CATEGORIES, FLOWERS, WRAPS, RIBBONS, SHAPES, GIFTS, GIFT_SECTIONS, READY, RULES, DEFAULT_SPEC,
+    CATEGORIES, FLOWERS, WRAPS, RIBBONS, SHAPES, GIFTS, GIFT_SECTIONS, READY, BACKDROPS, RULES, DEFAULT_SPEC,
     FLOWER, WRAP, RIBBON, SHAPE, GIFT, normalizeSpec, stemCount, priceSpec, quote, money,
   };
 })(typeof window !== "undefined" ? window : globalThis);

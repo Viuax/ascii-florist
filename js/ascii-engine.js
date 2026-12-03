@@ -83,6 +83,7 @@
         stars: true,
         startDelay: 0.5,
         cellSize: null,
+        cellScale: 1, // <1: finer dots than the screen size would pick
         fitWidth: 1, // <1 lets the bouquet's outer leaf tips run off narrow screens
         glow: 1.3,
         glyph: "dot", // "dot": fine dots sized by brightness; "ascii": text characters
@@ -92,6 +93,13 @@
         //   {breeze: bool, swap(withMovingParts), sprites(scene) -> [{box, frames:[fn(P)], pick(t, n, since)}]}
         alive: null,
         scatterOrder: 0.5, // 0 = every part forms at once, 1 = strictly in drawing order
+        // "grow": a glint flashes at one point and the picture grows out of it along
+        // its own shape, shedding sparkles, then a bright wave runs over it once.
+        form: "fly",
+        growFrom: { x: 0.5, y: 0.92 }, // where growth starts, as a share of the picture's box
+        ambient: false, // background life: rising bubbles, sparkles, glints, bursts of sparks
+        motes: null, // "white": the rising bubbles are small white dots instead of rings
+        critters: null, // animals sharing the scene: {behind(api, t, dt), front(api, t, dt)} (js/critters.js)
         interactive: false,
         repelRadius: 95, // soft light bloom behind the characters (0 = off)
         onDone: null,
@@ -112,7 +120,9 @@
 
     const DOT = o.glyph !== "ascii";
     const TOTAL = (bouquet.duration || 7.5) * o.speed;
-    const RISE = o.swirl ? 2.6 : o.scatter ? 1.9 : 1.0 * Math.sqrt(o.speed);
+    const GROW = o.form === "grow";
+    const RISE = GROW ? 0.75 : o.swirl ? 2.6 : o.scatter ? 1.9 : 1.0 * Math.sqrt(o.speed);
+    const LEAD = 0.45, FLASH = 1.1, BAND = 0.14; // grow: glint before growth, bright wave after
     const TAU = Math.PI * 2;
     let spriteFrames = [], spriteFrom = 0;
     const JITTER = 0.4 * o.speed;
@@ -136,6 +146,7 @@
       } else cx.fillRect(x + (cellW - sz) / 2, y + (cellH - sz) / 2, sz, sz);
     }
     let cells = [], stars = [], active = [], twinkles = [], grid = [], disturbed = [];
+    let seedPt = null, geoOrder = [], flashT0 = 0;
     const pointer = { x: 0, y: 0, active: false };
     let ptr = 0, t0 = performance.now(), lastT = 0, done = false, raf = 0, endT = 0;
     let destroyed = false, notified = false;
@@ -164,7 +175,7 @@
         g.c.width = Math.max(1, Math.ceil((W * dpr) / Math.pow(2, i + 1)));
         g.c.height = Math.max(1, Math.ceil((H * dpr) / Math.pow(2, i + 1)));
       });
-      cellH = o.cellSize || (DOT ? clamp(Math.round(Math.min(H / 260, W / 190)), 2, 6) : clamp(Math.round(Math.min(H / 125, W / 80)), 5, 11));
+      cellH = o.cellSize || (DOT ? clamp(Math.round(Math.min(H / 260, W / 190) * o.cellScale), 2, 6) : clamp(Math.round(Math.min(H / 125, W / 80)), 5, 11));
       for (const c of [ctx, lctx, wctx]) {
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         c.font = `bold ${cellH}px ${FONT}`;
@@ -257,15 +268,78 @@
             sx: rnd() * W, sy: rnd() * H, ph: rnd() * 6.28, wch: RAMP[Math.floor(rnd() * RAMP.length)],
             sa: rnd() * TAU, sr: Math.max(W, H) * (0.18 + rnd() * 0.55),
             gi: r * cols + c, ox: 0, oy: 0, dist: false,
-            tw: 0,
+            tw: 0, tm: t,
           });
         }
       }
       grid = new Array(rows * cols);
       for (const c of cells) grid[c.gi] = c;
+      if (GROW && cells.length) growOrder(mulberry32(77));
       cells.sort((a, b) => a.reveal - b.reveal);
       endT = cells.length ? cells[cells.length - 1].reveal + RISE : 0;
+      if (GROW && cells.length) {
+        flashT0 = endT - RISE * 0.4;
+        endT = flashT0 + FLASH;
+      }
       computeFocus();
+    }
+
+    // Grow: each cell's distance from the seed is measured through the picture,
+    // so growth runs along leaves and stems and out into the flowers instead of
+    // wiping straight across. Petals (late in the time pass) are slower to cross
+    // and blank space slower still, so the green grows first and the flowers fill in.
+    function growOrder(rnd) {
+      const n = rows * cols, cost = new Uint8Array(n).fill(12);
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const c of cells) {
+        cost[c.gi] = 2 + Math.round(clamp(c.tm, 0, 1) * 4);
+        if (c.x < x0) x0 = c.x;
+        if (c.x > x1) x1 = c.x;
+        if (c.y < y0) y0 = c.y;
+        if (c.y > y1) y1 = c.y;
+      }
+      const f = bouquet.growFrom || o.growFrom || { x: 0.5, y: 0.92 }, tx = x0 + (x1 - x0) * f.x, ty = y0 + (y1 - y0) * f.y;
+      let seed = cells[0], best = Infinity;
+      for (const c of cells) {
+        const d = (c.x - tx) * (c.x - tx) + (c.y - ty) * (c.y - ty);
+        if (d < best) {
+          best = d;
+          seed = c;
+        }
+      }
+      seedPt = { x: seed.x + cellW / 2, y: seed.y + cellH / 2 };
+      // shortest paths with small whole-number steps (Dial's buckets)
+      const D = new Int32Array(n).fill(0x7fffffff), NB = 14 * 12 + 1, buckets = Array.from({ length: NB }, () => []);
+      const DR = [-1, -1, -1, 0, 0, 1, 1, 1], DC = [-1, 0, 1, -1, 1, -1, 0, 1], WT = [14, 10, 14, 10, 10, 14, 10, 14];
+      D[seed.gi] = 0;
+      buckets[0].push(seed.gi);
+      for (let cur = 0, pending = 1; pending > 0; cur++) {
+        const bk = buckets[cur % NB];
+        while (bk.length) {
+          const i = bk.pop();
+          pending--;
+          if (D[i] !== cur) continue;
+          const r = (i / cols) | 0, c = i - r * cols;
+          for (let k = 0; k < 8; k++) {
+            const rr = r + DR[k], cc = c + DC[k];
+            if (rr < 0 || rr >= rows || cc < 0 || cc >= cols) continue;
+            const j = rr * cols + cc, nd = cur + WT[k] * cost[j];
+            if (nd < D[j]) {
+              D[j] = nd;
+              buckets[nd % NB].push(j);
+              pending++;
+            }
+          }
+        }
+      }
+      let mx = 1;
+      for (const c of cells) if (D[c.gi] > mx) mx = D[c.gi];
+      const span = TOTAL * 0.8;
+      for (const c of cells) {
+        c.geo = D[c.gi] / mx;
+        c.reveal = o.startDelay + LEAD + Math.pow(c.geo, 0.9) * span + rnd() * 0.035 * span;
+      }
+      geoOrder = cells.slice().sort((a, b) => a.geo - b.geo);
     }
 
     // Animated parts: each frame is drawn and sampled into characters once.
@@ -494,7 +568,7 @@
     // Each flower's dots drawn once into its own picture (full, and dimmed
     // inside where threads cover it); the breeze then only rotates pictures.
     function buildGroupPictures() {
-      const dimIn = DOT ? 0.55 : 0.18;
+      const dimIn = DOT ? 0.88 : 0.18; // dots stay bright under the threads, so light flowers keep their colour
       const ps = Math.min(dpr, 1.25); // pictures don't need full retina resolution
       for (const g of groups.values()) {
         // one picture covers the flower's dots and its threads
@@ -582,7 +656,7 @@
           wctx.globalAlpha = 1;
           wctx.fillRect(x - 0.5, y - 0.5, cellW + 1, cellH + 1);
           wctx.globalCompositeOperation = "source-over";
-          wctx.globalAlpha = g.thread && !c.edge ? 1 - (DOT ? 0.45 : 0.82) * fade : 1;
+          wctx.globalAlpha = g.thread && !c.edge ? 1 - (DOT ? 0.12 : 0.82) * fade : 1;
           wctx.fillStyle = c.col;
           glyph(wctx, c.ch, x + c.ox, y + c.oy, c.idx);
         }
@@ -625,6 +699,411 @@
       ctx.globalAlpha = 1;
       ctx.shadowBlur = 0;
     }
+    // ---- sparkles, glints, bubbles and bursts of sparks (grow + ambient) ----
+    const FX = { sparks: [], glints: [], bubbles: [], streaks: [], seeded: false, nextGlint: 0, nextBurst: 0, nextBreath: 0 };
+    const fxK = () => clamp(Math.min(W, H) / 900, 0.35, 1.2); // size of the effects
+    const areaK = () => clamp((W * H) / 1.3e6, 0.12, 1.3); // how many of them
+    const SPARK_CH = "+*.";
+    const WHITE = o.motes === "white";
+    function fxReset(keepBubbles) {
+      FX.sparks = [];
+      FX.glints = [];
+      FX.streaks = [];
+      FX.seeded = false;
+      FX.nextGlint = FX.nextBurst = FX.nextBreath = 0;
+      if (keepBubbles) FX.bubbles = FX.bubbles.filter((b) => !b.breath);
+      else {
+        FX.bubbles = [];
+        if (!o.ambient || reduceMotion) return;
+        const nb = Math.round(clamp((W * H) / (WHITE ? 26000 : 42000), 3, WHITE ? 64 : 40));
+        for (let i = 0; i < nb; i++) FX.bubbles.push(newBubble(Math.random() * H));
+      }
+    }
+    function newBubble(y, x, breath, born) {
+      const k = Math.max(0.6, fxK());
+      return {
+        x: x == null ? Math.random() * W : x, y,
+        r: (WHITE ? 0.5 + Math.random() * 1.1 : 1.3 + Math.random() * 2) * k * (breath ? 1.15 : 1),
+        vy: (breath ? 28 + Math.random() * 22 : 7 + Math.random() * 16) * k,
+        amp: (breath ? 6 : 3) + Math.random() * 7, w: 0.6 + Math.random() * 1.2, ph: Math.random() * TAU,
+        a: breath ? 0.5 + Math.random() * 0.3 : WHITE ? 0.3 + Math.random() * 0.5 : 0.12 + Math.random() * 0.28,
+        ch: Math.random() < 0.7 ? "o" : "0", breath: !!breath, born: born || 0,
+      };
+    }
+    function addSpark(x, y, t, vx, vy) {
+      if (FX.sparks.length > 700) return;
+      const u = Math.random();
+      FX.sparks.push({ x, y, vx, vy, born: t, life: 0.5 + Math.random() * 1.1, ph: Math.random() * TAU, kind: u < 0.62 ? 0 : u < 0.86 ? 1 : 2, grey: Math.random() < 0.25 });
+    }
+    function addGlint(x, y, t, size) {
+      FX.glints.push({ x, y, born: t, life: 0.8 + 0.5 * size, s: size });
+    }
+    function sparkAround(x, y, t, n, radius) {
+      const k = fxK();
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * TAU, d = radius * Math.pow(Math.random(), 0.7), v = (4 + Math.random() * 14) * k;
+        addSpark(x + Math.cos(a) * d, y + Math.sin(a) * d, t, Math.cos(a) * v, Math.sin(a) * v);
+      }
+    }
+    // cells born this frame shed sparkles into the dark just past the growth
+    // front (not over the picture, where they would vanish), drifting on outward
+    function growSparks(i0, i1, t, dt) {
+      const k = fxK(), want = Math.min(i1 - i0, Math.floor(200 * areaK() * dt + Math.random()));
+      for (let n = 0, tries = 0; n < want && tries < want * 4; tries++) {
+        const c = cells[i0 + Math.floor(Math.random() * (i1 - i0))];
+        const a = Math.random() * TAU, d = (8 + 60 * Math.pow(Math.random(), 1.4)) * k, v = (5 + Math.random() * 10) * k;
+        const x = c.x + cellW / 2 + Math.cos(a) * d, y = c.y + cellH / 2 + Math.sin(a) * d;
+        const gc = Math.floor((x - gx) / cellW), gr = Math.floor((y - gy) / cellH);
+        const under = gc >= 0 && gc < cols && gr >= 0 && gr < rows && grid[gr * cols + gc];
+        if (under && under.reveal <= t) continue; // already grown there
+        let vx = Math.cos(a) * v, vy = Math.sin(a) * v;
+        if (seedPt) {
+          const dx = c.x - seedPt.x, dy = c.y - seedPt.y, m = Math.hypot(dx, dy) || 1;
+          vx += (dx / m) * 10 * k;
+          vy += (dy / m) * 10 * k;
+        }
+        addSpark(x, y, t, vx, vy);
+        n++;
+      }
+    }
+    const pickCell = (n, better) => {
+      let best = cells[Math.floor(Math.random() * cells.length)];
+      for (let i = 1; i < n; i++) {
+        const c = cells[Math.floor(Math.random() * cells.length)];
+        if (better(c, best)) best = c;
+      }
+      return best;
+    };
+    const brightCell = () => pickCell(14, (a, b) => a.idx > b.idx);
+    // once formed: loose sparkles, a glint now and then, a few bubbles let go, a burst of sparks
+    function ambientEvents(t, dt) {
+      if (!o.ambient || reduceMotion || !done || !cells.length) return;
+      const k = fxK();
+      if (!FX.nextGlint) {
+        FX.nextGlint = t + 1.2;
+        FX.nextBreath = t + 2.4;
+        FX.nextBurst = t + 3.6;
+      }
+      let n = 5 * areaK() * dt;
+      for (; n > 0; n -= 1) {
+        if (Math.random() >= n) continue;
+        const c = cells[Math.floor(Math.random() * cells.length)];
+        sparkAround(c.x + cellW / 2, c.y + cellH / 2, t, 1, 26 * k);
+      }
+      if (t > FX.nextGlint) {
+        const c = brightCell();
+        addGlint(c.x + cellW / 2, c.y + cellH / 2, t, 0.4 + Math.random() * 0.25);
+        FX.nextGlint = t + 3.5 + Math.random() * 4;
+      }
+      if (t > FX.nextBreath) {
+        const c = pickCell(24, (a, b) => a.y < b.y);
+        const m = 3 + Math.floor(Math.random() * 3);
+        for (let i = 0; i < m; i++) FX.bubbles.push(newBubble(c.y + i * 10 * k, c.x + cellW / 2 + (Math.random() - 0.5) * 8 * k, true, t + i * 0.22));
+        FX.nextBreath = t + 4.5 + Math.random() * 4;
+      }
+      if (t > FX.nextBurst) {
+        const c0 = brightCell();
+        burstAt(c0.x + cellW / 2, c0.y + cellH / 2, t, () => (Math.random() < 0.5 ? c0.hi : cells[Math.floor(Math.random() * cells.length)].hi));
+        FX.nextBurst = t + 7.5 + Math.random() * 6;
+      }
+    }
+    // sparks flying out in every direction from one point, each a coloured streak
+    function burstAt(x, y, t, colour) {
+      const k = fxK(), m = Math.round(24 + 24 * Math.min(1, areaK()));
+      for (let i = 0; i < m; i++) {
+        const a = Math.random() * TAU, v = (220 + Math.random() * 420) * k;
+        FX.streaks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, born: t, life: 1.1 + Math.random() * 1.3, col: colour(i) });
+      }
+      addGlint(x, y, t, 0.35);
+      sparkAround(x, y, t, 10, 30 * k);
+    }
+    // bubbles drift up behind the picture (the ones a flower let go are drawn in front)
+    function drawBubbles(t, dt, front) {
+      if (!FX.bubbles.length) return;
+      ctx.lineWidth = 1;
+      for (let i = FX.bubbles.length - 1; i >= 0; i--) {
+        const b = FX.bubbles[i];
+        if (b.breath !== front) continue;
+        if (t < b.born) continue;
+        b.y -= b.vy * dt;
+        if (b.y < -14) {
+          if (b.breath) {
+            FX.bubbles.splice(i, 1);
+            continue;
+          }
+          Object.assign(b, newBubble(H + 10));
+        }
+        const x = b.x + Math.sin(t * b.w + b.ph) * b.amp;
+        ctx.globalAlpha = b.a * (b.breath ? Math.min(1, (t - b.born) * 3) : 1);
+        const col = WHITE ? "#ffffff" : b.breath ? "#d6e6ff" : "#7d8ea8";
+        if (DOT && WHITE) {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(x, b.y, b.r, 0, TAU);
+          ctx.fill();
+        } else if (DOT) {
+          ctx.strokeStyle = col;
+          ctx.beginPath();
+          ctx.arc(x, b.y, b.r, 0, TAU);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = col;
+          ctx.fillText(b.ch, x, b.y);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+    // a bold little "+", "*" or "." like the reel's, drawn as strokes in dot mode
+    function drawSpark(x, y, kind, s, th) {
+      if (!DOT) return ctx.fillText(SPARK_CH[kind], x - cellW / 2, y - cellH / 2);
+      const h = th / 2;
+      if (kind === 2) return ctx.fillRect(x - h, y - h, th, th);
+      ctx.fillRect(x - s, y - h, s * 2, th);
+      ctx.fillRect(x - h, y - s, th, s * 2);
+      if (kind === 1) {
+        const q = s * 0.62;
+        ctx.fillRect(x - q - h, y - q - h, th, th);
+        ctx.fillRect(x + q - h, y - q - h, th, th);
+        ctx.fillRect(x - q - h, y + q - h, th, th);
+        ctx.fillRect(x + q - h, y + q - h, th, th);
+      }
+    }
+    const STREAK_CH = ["-", "\\", "|", "/"];
+    function drawFx(t, dt) {
+      const k = fxK(), s = clamp(4.2 * k, 2, 5), th = clamp(1.5 * k, 1, 1.6);
+      drawBubbles(t, dt, true);
+      const sp = FX.sparks, damp = Math.exp(-1.2 * dt);
+      for (let i = sp.length - 1; i >= 0; i--) {
+        const p = sp[i], age = t - p.born;
+        if (age > p.life || age < 0) {
+          sp[i] = sp[sp.length - 1];
+          sp.pop();
+          continue;
+        }
+        p.vx *= damp;
+        p.vy *= damp;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        // sparkles flicker between white and grey as they fade
+        ctx.globalAlpha = Math.pow(1 - age / p.life, 0.7) * (0.6 + 0.4 * Math.abs(Math.sin(age * 9 + p.ph))) * Math.min(1, age * 12);
+        ctx.fillStyle = p.grey ? "#9a9da6" : "#f6f8ff";
+        drawSpark(p.x, p.y, p.kind, s, th);
+      }
+      const st = FX.streaks, sdamp = Math.exp(-1.2 * dt);
+      ctx.lineWidth = 1;
+      for (let i = st.length - 1; i >= 0; i--) {
+        const p = st[i], q = (t - p.born) / p.life;
+        if (q >= 1 || q < 0) {
+          st[i] = st[st.length - 1];
+          st.pop();
+          continue;
+        }
+        p.vx *= sdamp;
+        p.vy = p.vy * sdamp + 16 * k * dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        ctx.globalAlpha = (1 - q) * 0.9;
+        if (DOT) {
+          ctx.strokeStyle = p.col;
+          ctx.beginPath();
+          ctx.moveTo(p.x - p.vx * 0.14, p.y - p.vy * 0.14);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(p.x - 0.75, p.y - 0.75, 1.5, 1.5);
+        } else {
+          const a = ((Math.atan2(p.vy, p.vx) % Math.PI) + Math.PI) % Math.PI;
+          ctx.fillStyle = p.col;
+          ctx.fillText(STREAK_CH[Math.round(a / (Math.PI / 4)) % 4], p.x - cellW / 2, p.y - cellH / 2);
+          ctx.globalAlpha *= 0.5;
+          ctx.fillText("'", p.x - p.vx * 0.06 - cellW / 2, p.y - p.vy * 0.06 - cellH / 2);
+        }
+      }
+      // glint: a bright core, a long dashed ray across and shorter ones up, down and aslant
+      for (let i = FX.glints.length - 1; i >= 0; i--) {
+        const g = FX.glints[i], q = (t - g.born) / g.life;
+        if (q >= 1 || q < 0) {
+          FX.glints.splice(i, 1);
+          continue;
+        }
+        const I = q < 0.18 ? q / 0.18 : Math.pow(1 - (q - 0.18) / 0.82, 1.6);
+        const L = 170 * k * g.s * (0.6 + 0.4 * I), V = L * 0.5, Dg = L * 0.16;
+        const ray = (x0, y0, x1, y1) => {
+          const gr = ctx.createLinearGradient(x0, y0, x1, y1);
+          gr.addColorStop(0, "rgba(220,236,255,0)");
+          gr.addColorStop(0.5, "rgba(236,246,255,0.95)");
+          gr.addColorStop(1, "rgba(220,236,255,0)");
+          ctx.strokeStyle = gr;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.stroke();
+        };
+        ctx.globalAlpha = I;
+        const dash = Math.max(2, 4 * k);
+        ctx.setLineDash([dash, dash * 1.6]);
+        ray(g.x - L, g.y + 0.5, g.x + L, g.y + 0.5);
+        ctx.setLineDash([]);
+        ray(g.x + 0.5, g.y - V, g.x + 0.5, g.y + V);
+        ray(g.x - Dg, g.y - Dg, g.x + Dg, g.y + Dg);
+        ray(g.x - Dg, g.y + Dg, g.x + Dg, g.y - Dg);
+        const R = 9 * k * g.s * I + 1, rg = ctx.createRadialGradient(g.x, g.y, 0, g.x, g.y, R);
+        rg.addColorStop(0, "rgba(255,255,255,1)");
+        rg.addColorStop(0.35, "rgba(190,230,255,0.75)");
+        rg.addColorStop(1, "rgba(120,190,255,0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, R, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    // grow: once everything has formed, one bright wave runs out from the seed
+    function drawFlash(t) {
+      if (!GROW || t < flashT0 || t > endT || !geoOrder.length || reduceMotion) return;
+      const F = ((t - flashT0) / FLASH) * (1 + BAND), lo = F - BAND;
+      let a = 0, b = geoOrder.length;
+      while (a < b) {
+        const m = (a + b) >> 1;
+        if (geoOrder[m].geo < lo) a = m + 1;
+        else b = m;
+      }
+      ctx.fillStyle = "#fff";
+      for (let i = a; i < geoOrder.length; i++) {
+        const c = geoOrder[i];
+        if (c.geo > F) break;
+        ctx.globalAlpha = 0.7 * Math.sin(((c.geo - lo) / BAND) * Math.PI);
+        glyph(ctx, c.ch, c.x, c.y, c.idx);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /*
+     * Critters (js/critters.js) live on the same grid as the bouquet. Each one is
+     * painted small, one pixel per cell, and drawDots turns that into dots (or
+     * characters): every cell's size follows its brightness and its colour is
+     * brightened the way the bouquet's is. The dots are stamped in white onto a
+     * scratch canvas and coloured in a single draw, so a large animal stays cheap.
+     *   behind: skip cells the bouquet covers, so the animal passes behind it
+     *   cover:  black out the cells under the animal first, so nothing shows through
+     *   reveal(i, j): 0 hidden, 1 shown, 2 shown white (just grown)
+     */
+    function drawDots(src, x0, y0, opt) {
+      const w = src.width, h = src.height, S = opt.cache || (opt.cache = {});
+      if (!w || !h) return;
+      const c0 = Math.round((x0 - gx) / cellW), r0 = Math.round((y0 - gy) / cellH);
+      const d = src.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+      if (!S.col || S.col.width !== w || S.col.height !== h) {
+        S.col = document.createElement("canvas");
+        S.col.width = w;
+        S.col.height = h;
+        S.cx = S.col.getContext("2d");
+        S.img = S.cx.createImageData(w, h);
+        S.mask = document.createElement("canvas");
+        S.mask.width = w;
+        S.mask.height = h;
+        S.mx = S.mask.getContext("2d");
+        S.mimg = S.mx.createImageData(w, h);
+      }
+      const bw = Math.ceil(w * cellW), bh = Math.ceil(h * cellH);
+      if (!S.box || S.bw !== bw || S.bh !== bh || S.dpr !== dpr || S.font !== ctx.font) {
+        S.box = S.box || document.createElement("canvas");
+        S.box.width = Math.max(1, Math.ceil(bw * dpr));
+        S.box.height = Math.max(1, Math.ceil(bh * dpr));
+        S.bx = S.box.getContext("2d");
+        S.bw = bw;
+        S.bh = bh;
+        S.dpr = dpr;
+        S.font = ctx.font;
+      }
+      const out = S.img.data, mask = S.mimg.data, bx = S.bx, last = RAMP.length - 1;
+      out.fill(0);
+      mask.fill(0);
+      bx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bx.globalCompositeOperation = "source-over";
+      bx.clearRect(0, 0, bw, bh);
+      bx.fillStyle = "#fff";
+      bx.font = ctx.font;
+      bx.textBaseline = "top";
+      let any = false;
+      for (let j = 0; j < h; j++) {
+        const r = r0 + j;
+        if (r < 0 || r >= rows) continue;
+        for (let i = 0; i < w; i++) {
+          const c = c0 + i;
+          if (c < 0 || c >= cols) continue;
+          const p = (j * w + i) * 4, a = d[p + 3];
+          if (a < 50) continue;
+          if (opt.behind && grid[r * cols + c]) continue;
+          const st = opt.reveal ? opt.reveal(i, j) : 1;
+          if (!st) continue;
+          if (opt.cover) mask[p + 3] = 255;
+          const af = a / 255, sr = d[p] * af, sg = d[p + 1] * af, sb = d[p + 2] * af;
+          const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+          if (lum < 10) continue;
+          const noise = ((r * 131 + c * 71) % 97) / 97;
+          const idx = Math.round(Math.pow(clamp((lum + (noise - 0.5) * 26 - 12) / 230, 0, 1), 0.85) * last);
+          const gain = st === 2 ? 0 : Math.min(255 / Math.max(sr, sg, sb), 1.12);
+          out[p] = st === 2 ? 255 : sr * gain;
+          out[p + 1] = st === 2 ? 255 : sg * gain;
+          out[p + 2] = st === 2 ? 255 : sb * gain;
+          out[p + 3] = 255;
+          glyph(bx, RAMP[idx], i * cellW, j * cellH, idx);
+          any = true;
+        }
+      }
+      const X = gx + c0 * cellW, Y = gy + r0 * cellH;
+      if (opt.cover) {
+        S.mx.putImageData(S.mimg, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(S.mask, X, Y, w * cellW, h * cellH);
+        ctx.imageSmoothingEnabled = true;
+      }
+      if (!any) return;
+      // colour every white dot with its cell's colour in one go
+      S.cx.putImageData(S.img, 0, 0);
+      bx.setTransform(1, 0, 0, 1, 0, 0);
+      bx.globalCompositeOperation = "source-in";
+      bx.imageSmoothingEnabled = false;
+      bx.drawImage(S.col, 0, 0, w * cellW * dpr, h * cellH * dpr);
+      ctx.globalAlpha = opt.alpha == null ? 1 : opt.alpha;
+      ctx.drawImage(S.box, X, Y, bw, bh);
+      ctx.globalAlpha = 1;
+    }
+    const critterApi = {
+      get W() { return W; },
+      get H() { return H; },
+      get cellW() { return cellW; },
+      get cellH() { return cellH; },
+      get done() { return done; },
+      get dot() { return DOT; },
+      // where a picture painted at screen position (x, y) lands on the grid
+      snap: (x, y) => ({ x: gx + Math.floor((x - gx) / cellW) * cellW, y: gy + Math.floor((y - gy) / cellH) * cellH }),
+      dots: drawDots,
+      // the flowers and leaves that sway, with their live tilt (cos, sin about px, py)
+      flowers: () => {
+        const out = [];
+        for (const g of groups.values()) {
+          if (g.green == null) {
+            let r = 0, gg = 0, b = 0;
+            const step = Math.max(1, Math.floor(g.cells.length / 40));
+            for (let i = 0; i < g.cells.length; i += step) {
+              r += g.cells[i].rgb[0];
+              gg += g.cells[i].rgb[1];
+              b += g.cells[i].rgb[2];
+            }
+            g.green = gg > r * 1.02 && gg > b;
+          }
+          out.push(g);
+        }
+        return out;
+      },
+      glint: (x, y, size) => addGlint(x, y, lastT, size),
+      sparks: (x, y, n, radius) => sparkAround(x, y, lastT, n, radius),
+      bubble: (x, y) => FX.bubbles.push(newBubble(y, x, true, lastT)),
+      burst: (x, y, colours) => burstAt(x, y, lastT, () => colours[Math.floor(Math.random() * colours.length)]),
+    };
+
     let spriteList = [];
     function resetAlive() {
       cellsBefore = cells;
@@ -728,7 +1207,7 @@
         if (t - c.reveal >= RISE) drawLayer(c);
         else active.push(c);
       }
-      done = ptr >= cells.length && active.length === 0;
+      done = ptr >= cells.length && active.length === 0 && (!GROW || t >= endT);
     }
 
     function tick(now) {
@@ -738,7 +1217,17 @@
       const dt = Math.min(0.1, Math.max(0, t - lastT));
       lastT = t;
 
+      const born0 = ptr;
       while (ptr < cells.length && cells[ptr].reveal <= t) active.push(cells[ptr++]);
+      if (GROW && !reduceMotion) {
+        if (ptr > born0) growSparks(born0, ptr, t, dt);
+        // it starts with a glint and a puff of sparkles where the picture will grow from
+        if (seedPt && !FX.seeded && t >= o.startDelay && t < o.startDelay + LEAD + 0.5) {
+          FX.seeded = true;
+          addGlint(seedPt.x, seedPt.y, t, 1);
+          sparkAround(seedPt.x, seedPt.y, t, 12 + Math.round(60 * areaK()), 80 * fxK());
+        }
+      }
       // settle finished characters before drawing the layer so nothing blinks
       for (let i = active.length - 1; i >= 0; i--) {
         if (t - active[i].reveal >= RISE) {
@@ -759,8 +1248,10 @@
         glyph(ctx, s.ch, s.x, s.y, 6);
       }
       ctx.globalAlpha = 1;
+      drawBubbles(t, dt, false);
+      if (o.critters && !reduceMotion) o.critters.behind(critterApi, t, dt);
 
-      if (o.scatter && ptr < cells.length) {
+      if (o.scatter && !GROW && ptr < cells.length) {
         ctx.fillStyle = "#9a998f";
         ctx.globalAlpha = 0.5 * Math.min(1, t / 0.8);
         for (let i = ptr; i < cells.length; i++) {
@@ -807,7 +1298,12 @@
         } else c.g = c.ch;
         ctx.globalAlpha = Math.min(1, p * 1.8);
         ctx.fillStyle = p < 0.55 ? c.hi : c.col;
-        if (o.swirl) {
+        if (GROW) {
+          // born in place: a white spark that cools into its colour
+          ctx.globalAlpha = Math.min(1, p * 6);
+          ctx.fillStyle = p < 0.2 ? "#fff" : p < 0.55 ? c.hi : c.col;
+          glyph(ctx, p < 0.5 ? c.g : c.ch, c.x, c.y, c.idx, 1 + 0.7 * (1 - e));
+        } else if (o.swirl) {
           // spiral in: angle and radius both travel to the target, plus one extra turn
           const q = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
           const a0 = c.sa + c.reveal * 0.35, tx = c.x - W / 2, ty = c.y - H / 2;
@@ -822,8 +1318,9 @@
         } else glyph(ctx, c.g, c.x, c.y + (1 - e) * rise, c.idx);
       }
       ctx.globalAlpha = 1;
+      drawFlash(t);
 
-      if (!done && ptr >= cells.length && active.length === 0) done = true;
+      if (!done && ptr >= cells.length && active.length === 0 && (!GROW || t >= endT)) done = true;
       if (done && o.alive && !swapped && !reduceMotion) doSwap();
       if (done && !notified) {
         notified = true;
@@ -887,6 +1384,9 @@
       }
       drawSprites(t);
       drawPetals(t, dt);
+      if (o.critters && !reduceMotion) o.critters.front(critterApi, t, dt);
+      ambientEvents(t, dt);
+      drawFx(t, dt);
     }
 
     function repel(t) {
@@ -972,6 +1472,7 @@
       setupCanvas();
       rasterize();
       resetAlive();
+      fxReset(false);
     }
 
     let resizeTimer = 0;
@@ -995,6 +1496,7 @@
       replay() {
         done = false;
         notified = false;
+        fxReset(true);
         unswap();
         start(0);
       },

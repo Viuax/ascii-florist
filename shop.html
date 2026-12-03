@@ -19,7 +19,8 @@
   <div class="shop">
     <div class="stage-col">
       <div class="stage">
-        <canvas id="preview" aria-label="Live preview of your bouquet, drawn in text characters"></canvas>
+        <canvas id="backdrop" aria-hidden="true" hidden></canvas>
+        <canvas id="preview" aria-label="Live preview of your bouquet, drawn in dots"></canvas>
         <p class="empty" id="empty">pick a flower to start</p>
         <button class="btn replay" id="replay" type="button">↻ replay</button>
       </div>
@@ -100,6 +101,10 @@
               <button type="button" class="btn" data-env="sage" aria-pressed="false"><span class="chip" style="color:rgb(170,190,150)">■</span>sage</button>
             </div>
           </div>
+          <div class="field">
+            <span class="label">Background <span class="count">free</span></span>
+            <div class="swatches" role="group" aria-label="Background" id="bgs"></div>
+          </div>
         </form>
       </section>
     </main>
@@ -120,6 +125,7 @@
   <script src="js/flora-wraps.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/alive.js"></script>
+  <script src="js/backdrops.js"></script>
   <script src="js/shop.js"></script>
 </body>
 </html>

@@ -21,6 +21,7 @@
 
   let engine = null;
   function preview(item, note) {
+    if (item.bg) Backdrops.attach($("backdrop"), () => item.bg)();
     const b = item.c ? Compose.bouquet(item.c) : Catalog.get(item.b);
     if (engine) engine.destroy();
     engine = AsciiBloom.create($("preview"), Alive.options(b, {

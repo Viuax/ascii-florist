@@ -1,8 +1,9 @@
 /* ascii florist: shop, checkout */
 .shop { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); min-height: calc(100vh - 54px); }
 .stage-col { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
-.stage { position: relative; flex: 1 1 auto; min-height: 280px; }
-.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: var(--bg); }
+.stage { position: relative; flex: 1 1 auto; min-height: 280px; background: var(--bg); }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; background: transparent; }
+.stage canvas[hidden] { display: none; }
 .stage .empty { position: absolute; left: 0; right: 0; top: 46%; margin: 0; text-align: center; color: var(--dim); font: italic 20px var(--serif); pointer-events: none; text-shadow: 0 0 12px #000; }
 .stage .empty[hidden] { display: none; }
 .stage .replay { position: absolute; right: 10px; bottom: 4px; color: var(--dim); }
@@ -104,6 +105,7 @@ input:focus, textarea:focus { outline: none; border-color: var(--accent); }
 .checkout h1 { font: italic 38px/1.1 var(--serif); margin: 10px 0 6px; }
 .checkout .mini { position: relative; aspect-ratio: 4 / 5; }
 .checkout .mini canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.checkout .mini canvas[hidden] { display: none; }
 .receipt .lines li { grid-template-columns: 1fr auto; }
 .notecard { margin: 18px 0; padding: 14px 16px; }
 .notecard .serif { font-size: 20px; }

@@ -20,7 +20,8 @@
   };
 
   // ---------- state ----------
-  const blankNote = () => ({ to: "", m: "", from: "", env: "cream" });
+  const blankNote = () => ({ to: "", m: "", from: "", env: "cream", bg: "none" });
+  const bgOf = (v) => (D.BACKDROPS.some((b) => b.id === v) ? v : "none");
   let spec = D.normalizeSpec(D.DEFAULT_SPEC);
   let note = blankNote();
   (function restore() {
@@ -29,7 +30,7 @@
     if (!saved) return;
     spec = D.normalizeSpec(saved.spec);
     const n = S.clampNote(saved.note);
-    note = { to: n.to, m: n.m, from: n.from, env: n.env };
+    note = { to: n.to, m: n.m, from: n.from, env: n.env, bg: bgOf(saved.note && saved.note.bg) };
   })();
   if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 
@@ -242,6 +243,23 @@
   );
   countNote();
 
+  // backgrounds: painted behind the preview, and sent with the bouquet
+  const paintBg = Backdrops.attach($("backdrop"), () => note.bg);
+  for (const bd of D.BACKDROPS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn";
+    b.dataset.bg = bd.id;
+    b.textContent = bd.name.toLowerCase();
+    b.addEventListener("click", () => {
+      note.bg = bd.id;
+      paintBg();
+      changed(true);
+    });
+    $("bgs").append(b);
+  }
+  paintBg();
+
   function renderSaved() {
     const list = saved.list(), grid = $("saved");
     grid.querySelectorAll(".item").forEach((el) => {
@@ -273,7 +291,8 @@
     }
     spec = D.normalizeSpec(entry.spec);
     const n = S.clampNote(entry.note);
-    note = { to: n.to, m: n.m, from: n.from, env: n.env };
+    note = { to: n.to, m: n.m, from: n.from, env: n.env, bg: bgOf(entry.note && entry.note.bg) };
+    paintBg();
     form.to.value = note.to;
     m.value = note.m;
     form.from.value = note.from;
@@ -354,6 +373,7 @@
       });
     });
     document.querySelectorAll("[data-env]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.env === note.env)));
+    document.querySelectorAll("[data-bg]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.bg === note.bg)));
 
     // lines
     const ul = $("lines");
@@ -397,7 +417,7 @@
     const n = S.clampNote(note);
     if (S.hasNote(n)) {
       li("Card" + (n.to ? " for " + n.to : ""), "free", () => {
-        note = Object.assign(blankNote(), { env: note.env });
+        note = Object.assign(blankNote(), { env: note.env, bg: note.bg });
         form.reset();
         countNote();
         changed();
@@ -442,6 +462,7 @@
   $("reset").addEventListener("click", () => {
     spec = D.normalizeSpec(D.DEFAULT_SPEC);
     note = blankNote();
+    paintBg();
     form.reset();
     countNote();
     changed();
