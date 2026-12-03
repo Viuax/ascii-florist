@@ -44,7 +44,7 @@ export const cases = [
       await tap(page, '[data-kind="wrap"][data-id="lilac"] [data-pick]');
       const total = await page.$eval("#total", (e) => e.textContent);
       // 3 roses + 1 daisy + lilac collar + silk tails (default) + small teddy
-      assert(total === "₮" + (18000 + 3000 + 8000 + 5000 + 35000).toLocaleString("en-US"), "total " + total);
+      assert(total === "₮" + (1800 + 300 + 800 + 500 + 3500).toLocaleString("en-US"), "total " + total);
       const lines = await page.$$eval("#lines li", (e) => e.length);
       assert(lines === 5, "5 summary lines, got " + lines);
       await tap(page, '#lines button[aria-label="remove Daisy"]');
@@ -102,7 +102,7 @@ export const cases = [
     check: async (page) => {
       const pay = await page.$eval("#pay", (b) => b.textContent);
       // 5 tulips + 2 eucalyptus + blush fan + silk tails + banner
-      assert(pay === "pay ₮52,000", "pay label " + pay);
+      assert(pay === "pay ₮5,200", "pay label " + pay);
       await Promise.all([page.waitForNavigation(), page.click("#pay")]);
       assert(page.url().includes("pay-demo.html?order="), "demo payment page: " + page.url());
       await sleep(800);
@@ -282,7 +282,7 @@ export const cases = [
       assert(count === "150 / 150", "counter shows " + count);
       assert(len === 150, "textarea holds " + len);
       await page.click('[data-env="pink"]');
-      assert((await page.$eval("#price", (e) => e.textContent)) === "₮70,000", "price shown");
+      assert((await page.$eval("#price", (e) => e.textContent)) === "₮7,000", "price shown");
       await Promise.all([page.waitForNavigation(), page.click("#make")]);
       assert(page.url().includes("checkout.html#"), "goes to checkout: " + page.url());
       const item = await page.evaluate(() => FlowerShare.decode(location.hash.slice(1)));

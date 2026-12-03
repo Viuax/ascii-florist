@@ -58,7 +58,7 @@ test("normalize_garbage", () => {
 test("price_spec", () => {
   const s = D.normalizeSpec({ f: { rose: 3, lavender: 2 }, w: "lilac", r: "satin", s: "cascade", g: { chocolates: "l", banner: "bday" } });
   const p = D.priceSpec(s);
-  const expect = 3 * 6000 + 2 * 2500 + 8000 + 3000 + 5000 + 45000 + 5000;
+  const expect = 3 * 600 + 2 * 250 + 800 + 300 + 500 + 4500 + 500;
   assert.equal(p.total, expect);
   assert.equal(p.lines.reduce((a, l) => a + l.amount, 0), expect);
 });
@@ -68,7 +68,7 @@ test("quote_ready_and_custom", () => {
   assert.equal(r.total, D.READY.tulips);
   assert.deepEqual(r.item, { b: "tulips", to: "Mom", m: "hi", env: "sage" });
   const c = D.quote({ c: { f: { rose: 2 } }, from: "Z" }, S.clampNote);
-  assert.equal(c.total, 2 * 6000 + 12000 + 5000, "default wrap is the blush fan with silk tails");
+  assert.equal(c.total, 2 * 600 + 1200 + 500, "default wrap is the blush fan with silk tails");
   assert.equal(c.item.from, "Z");
   assert.equal(D.quote({ c: { f: {} } }, S.clampNote), null, "empty bouquet");
   assert.equal(D.quote({ b: "nope" }, S.clampNote), null);

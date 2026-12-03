@@ -27,7 +27,7 @@ test("order_pay_sign_verify", async () => {
   const payload = S.encode({ c: { f: { rose: 3 }, w: "lilac" }, to: "Mom", m: "hi", total: 1 });
   const created = await call("POST", "/orders", { payload });
   assert.equal(created.status, 201);
-  assert.equal(created.data.amount, 3 * 6000 + 8000 + 5000, "server prices it");
+  assert.equal(created.data.amount, 3 * 600 + 800 + 500, "server prices it");
   assert.equal(created.data.payUrl, "https://site.test/f/pay-demo.html?order=" + created.data.id);
   assert.equal(created.headers.get("access-control-allow-origin"), "https://site.test");
 
