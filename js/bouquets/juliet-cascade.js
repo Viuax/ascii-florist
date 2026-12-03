@@ -843,6 +843,8 @@
     critters: { fish: false, pigeon: false, morphos: 2, monarchs: 0, phoneAll: true },
     // the owner's painting (a starry night over a lake) fills the screen behind
     // it and forms out of dots together with the bouquet
+    // made for one client: shown in the gallery as limited, and its link isn't sold
+    limited: true,
     painting: "img/juliet-cascade-scene.jpg",
     // a record in the corner plays its music as it opens (js/music.js)
     music: { src: "audio/aylex-passionate.mp3", cover: "img/juliet-cascade-disc.jpg", title: "Passionate · Aylex", credit: "freetouse.com" },

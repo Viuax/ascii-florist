@@ -140,7 +140,13 @@
         document.querySelectorAll("[data-env]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.env === env)));
       }
       document.getElementById("price").textContent = ShopData.money(ShopData.READY[bouquet.id] || 0);
-      if ((window.FLORIST_CONFIG || {}).freeLinks) {
+      // a limited bouquet was made for one client: it can be seen, but no link is sold
+      if (bouquet.limited) {
+        document.getElementById("make").remove();
+        document.getElementById("price").textContent = "limited";
+        document.getElementById("buyhint").textContent = "Made for one person only. You can see it, but it isn't for sale.";
+      }
+      if ((window.FLORIST_CONFIG || {}).freeLinks && !bouquet.limited) {
         document.getElementById("make").textContent = "get the link · free";
         document.getElementById("buyhint").textContent = "Free while we're testing.";
       }
@@ -219,9 +225,12 @@
 
       form.addEventListener("submit", (e) => {
         e.preventDefault();
+        if (bouquet.limited) return; // not for sale
         location.href = "checkout.html#" + payload();
       });
     })();
   </script>
+  <script src="js/music.js"></script>
+  <script>Music.site(); // the shop's music carries on from page to page</script>
 </body>
 </html>
