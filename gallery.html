@@ -73,7 +73,7 @@
           if (e.isIntersecting && !engines.has(id)) {
             const b = Catalog.get(id);
             engines.set(id, AsciiBloom.create(e.target.querySelector("canvas"), Alive.options(b, {
-              bouquet: b, speed: 0.6, glow: 0.8, stars: false, padding: 6,
+              bouquet: b, speed: 0.6, glow: 0.8, stars: false, padding: 6, cellSize: 3,
               fitWidth: b.width > b.height ? 0.7 : 1,
             })));
           } else if (!e.isIntersecting && engines.has(id)) {

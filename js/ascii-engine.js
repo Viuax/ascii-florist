@@ -20,6 +20,7 @@
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+  const LAST = 90; // RAMP.length - 1
 
   function mulberry32(a) {
     return function () {
@@ -84,6 +85,7 @@
         cellSize: null,
         fitWidth: 1, // <1 lets the bouquet's outer leaf tips run off narrow screens
         glow: 1.3,
+        glyph: "dot", // "dot": fine dots sized by brightness; "ascii": text characters
         scatter: false,
         swirl: 0, // extra turn (radians) characters make around the centre while flying in
         // Once formed, the bouquet comes alive (see js/alive.js):
@@ -108,6 +110,7 @@
       return { c, x: c.getContext("2d") };
     });
 
+    const DOT = o.glyph !== "ascii";
     const TOTAL = (bouquet.duration || 7.5) * o.speed;
     const RISE = o.swirl ? 2.6 : o.scatter ? 1.9 : 1.0 * Math.sqrt(o.speed);
     const TAU = Math.PI * 2;
@@ -119,6 +122,19 @@
       window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     let W = 0, H = 0, dpr = 1, cellW = 6, cellH = 10, cols = 0, rows = 0, gx = 0, gy = 0;
+    // One cell: a character, or a dot whose size follows its brightness (smooth, like a halftone).
+    function glyph(cx, ch, x, y, idx, k, round) {
+      if (!DOT) {
+        cx.fillText(ch, x, y);
+        return;
+      }
+      const sz = Math.max(0.9, cellW * (0.4 + 0.72 * ((idx == null ? 30 : idx) / LAST)) * (k || 1));
+      if (round && sz > 2.4) {
+        cx.beginPath();
+        cx.arc(x + cellW / 2, y + cellH / 2, sz / 2, 0, Math.PI * 2);
+        cx.fill();
+      } else cx.fillRect(x + (cellW - sz) / 2, y + (cellH - sz) / 2, sz, sz);
+    }
     let cells = [], stars = [], active = [], twinkles = [], grid = [], disturbed = [];
     const pointer = { x: 0, y: 0, active: false };
     let ptr = 0, t0 = performance.now(), lastT = 0, done = false, raf = 0, endT = 0;
@@ -148,13 +164,13 @@
         g.c.width = Math.max(1, Math.ceil((W * dpr) / Math.pow(2, i + 1)));
         g.c.height = Math.max(1, Math.ceil((H * dpr) / Math.pow(2, i + 1)));
       });
-      cellH = o.cellSize || clamp(Math.round(Math.min(H / 125, W / 80)), 5, 11);
+      cellH = o.cellSize || (DOT ? clamp(Math.round(Math.min(H / 260, W / 190)), 2, 6) : clamp(Math.round(Math.min(H / 125, W / 80)), 5, 11));
       for (const c of [ctx, lctx, wctx]) {
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         c.font = `bold ${cellH}px ${FONT}`;
         c.textBaseline = "top";
       }
-      cellW = ctx.measureText("M").width || cellH * 0.6;
+      cellW = DOT ? cellH : ctx.measureText("M").width || cellH * 0.6;
       cols = Math.floor(W / cellW);
       rows = Math.floor(H / cellH);
       gx = (W - cols * cellW) / 2;
@@ -492,9 +508,9 @@
           const x = g.px + rx * g.cos - ry * g.sin - cellW / 2, y = g.py + rx * g.sin + ry * g.cos - cellH / 2;
           if (Math.random() < 0.0015 * gust) c.fl = t; // a petal catches the breeze
           const ch = c.fl && t - c.fl < 0.2 ? RAMP[clamp(c.idx + ((c.gi % 5) - 2), 0, RAMP.length - 1)] : c.ch;
-          wctx.globalAlpha = g.thread && !c.edge ? 1 - 0.82 * fade : 1;
+          wctx.globalAlpha = g.thread && !c.edge ? 1 - (DOT ? 0.45 : 0.82) * fade : 1;
           wctx.fillStyle = c.col;
-          wctx.fillText(ch, x, y);
+          glyph(wctx, ch, x, y, c.idx);
         }
         if (g.thread && fade > 0) {
           const T = g.thread;
@@ -532,7 +548,13 @@
         ctx.shadowColor = ctx.fillStyle = p.col;
         // petals tumble: the glyph thins as it turns edge-on
         ctx.font = `bold ${Math.round(cellH * p.s)}px ${FONT}`;
-        ctx.fillText(Math.sin(age * 4 + p.ph) > -0.4 ? p.ch : "'", p.x + Math.sin(age * 2 + p.ph) * cellW, p.y);
+        if (DOT) {
+          // a tumbling petal: an oval that thins as it turns
+          const rx = cellW * 1.6 * (0.35 + 0.65 * Math.abs(Math.sin(age * 4 + p.ph))), ry = cellW * 1.1;
+          ctx.beginPath();
+          ctx.ellipse(p.x + Math.sin(age * 2 + p.ph) * cellW * 2, p.y, rx, ry, age * 1.5 + p.ph, 0, Math.PI * 2);
+          ctx.fill();
+        } else ctx.fillText(Math.sin(age * 4 + p.ph) > -0.4 ? p.ch : "'", p.x + Math.sin(age * 2 + p.ph) * cellW, p.y);
       }
       ctx.font = font;
       ctx.globalAlpha = 1;
@@ -604,7 +626,7 @@
         const frames = spriteFrames[i];
         const f = frames[spriteFrom ? clamp(sp.pick(t, frames.length, t - spriteFrom) | 0, 0, frames.length - 1) : 0];
         const off = { dx: 0, dy: 0 };
-        if (!sp.wind) for (const c of f) {
+        if (!sp.wind && !DOT) for (const c of f) {
           ctx.fillStyle = "#000";
           ctx.fillRect(c.x - 0.5, c.y, cellW + 1, cellH);
         }
@@ -613,7 +635,7 @@
         for (const c of f) {
           ctx.shadowColor = c.col;
           ctx.fillStyle = c.col;
-          ctx.fillText(c.ch, c.x + off.dx, c.y + off.dy);
+          glyph(ctx, c.ch, c.x + off.dx, c.y + off.dy, c.idx);
         }
         ctx.shadowBlur = 0;
       });
@@ -622,7 +644,7 @@
 
     function drawLayer(c) {
       lctx.fillStyle = c.col;
-      lctx.fillText(c.ch, c.x, c.y);
+      glyph(lctx, c.ch, c.x, c.y, c.idx, 1, true);
     }
     function clearLayerCell(c) {
       lctx.clearRect(c.x - 0.5, c.y, cellW + 1, cellH);
@@ -668,7 +690,7 @@
         if (t < s.reveal) continue;
         const fade = Math.min(1, (t - s.reveal) / 1.5);
         ctx.globalAlpha = s.a * fade * (0.5 + 0.5 * Math.sin(t * s.sp + s.ph));
-        ctx.fillText(s.ch, s.x, s.y);
+        glyph(ctx, s.ch, s.x, s.y, 6);
       }
       ctx.globalAlpha = 1;
 
@@ -679,8 +701,8 @@
           const c = cells[i];
           if (o.swirl) {
             const a = c.sa + t * 0.35, r = c.sr * (1 + 0.05 * Math.sin(t * 1.3 + c.ph));
-            ctx.fillText(c.wch, W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
-          } else ctx.fillText(c.wch, c.sx + Math.sin(t * 0.8 + c.ph) * 6, c.sy + Math.cos(t * 0.6 + c.ph) * 6);
+            glyph(ctx, c.wch, W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r, 14);
+          } else glyph(ctx, c.wch, c.sx + Math.sin(t * 0.8 + c.ph) * 6, c.sy + Math.cos(t * 0.6 + c.ph) * 6, 14);
         }
         ctx.globalAlpha = 1;
       }
@@ -726,12 +748,12 @@
           let da = (((Math.atan2(ty, tx) - a0) % TAU) + TAU) % TAU;
           const a = a0 + (da + o.swirl) * q, r = c.sr + (Math.hypot(tx, ty) - c.sr) * q;
           ctx.globalAlpha = 0.45 + 0.55 * Math.min(1, p * 1.4);
-          ctx.fillText(c.g, W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
+          glyph(ctx, c.g, W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r, c.idx);
         } else if (o.scatter) {
           const q = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
           ctx.globalAlpha = 0.5 + 0.5 * Math.min(1, p * 1.5);
-          ctx.fillText(c.g, c.sx + (c.x - c.sx) * q, c.sy + (c.y - c.sy) * q);
-        } else ctx.fillText(c.g, c.x, c.y + (1 - e) * rise);
+          glyph(ctx, c.g, c.sx + (c.x - c.sx) * q, c.sy + (c.y - c.sy) * q, c.idx);
+        } else glyph(ctx, c.g, c.x, c.y + (1 - e) * rise, c.idx);
       }
       ctx.globalAlpha = 1;
 
@@ -794,7 +816,7 @@
             c.g2 = RAMP[clamp(c.idx + Math.round((Math.random() - 0.5) * 16), 0, RAMP.length - 1)];
           }
           ctx.fillStyle = Math.sin(p * Math.PI) > 0.5 ? c.hi : c.col;
-          ctx.fillText(p > 0.85 ? c.ch : c.g2, c.x, c.y);
+          glyph(ctx, p > 0.85 ? c.ch : c.g2, c.x, c.y, c.idx, 1 + 0.35 * Math.sin(p * Math.PI), true);
         }
       }
       drawSprites(t);
@@ -851,7 +873,7 @@
         if (m > 5 && (!c.g3 || Math.random() < 0.15)) c.g3 = RAMP[Math.floor(Math.random() * RAMP.length)];
         ctx.fillStyle = m > 10 ? c.hi : c.col;
         ctx.globalAlpha = Math.max(0.45, 1 - m / (R * 1.6));
-        ctx.fillText(m > 5 ? c.g3 : c.ch, c.x + c.ox, c.y + c.oy);
+        glyph(ctx, m > 5 ? c.g3 : c.ch, c.x + c.ox, c.y + c.oy, c.idx);
       }
       ctx.globalAlpha = 1;
     }
@@ -920,6 +942,9 @@
       },
       get done() {
         return done;
+      },
+      get grid() {
+        return { glyph: DOT ? "dot" : "ascii", cellW, cellH, cells: cells.length };
       },
       get alive() {
         let threads = 0;

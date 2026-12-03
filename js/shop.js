@@ -97,7 +97,7 @@
         const entry = card.dataset.kind === "saved" && saved.list().find((x) => x.id === card.dataset.id);
         portraits.set(key, AsciiBloom.create(card.querySelector("canvas"), {
           bouquet: entry ? Compose.bouquet(entry.spec) : Compose.portrait(card.dataset.kind, card.dataset.id),
-          speed: 0.45, glow: 0.7, stars: false, padding: 4, startDelay: 0.1,
+          speed: 0.45, glow: 0.7, stars: false, padding: 4, startDelay: 0.1, cellSize: 3,
         }));
       } else if (!e.isIntersecting && portraits.has(key)) {
         portraits.get(key).destroy();
