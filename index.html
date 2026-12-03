@@ -62,13 +62,17 @@
   <script src="js/ascii-engine.js"></script>
   <script src="js/flora.js"></script>
   <script src="js/bouquets/garden-mix.js"></script>
+  <script src="js/alive.js"></script>
   <script>
     (function () {
       const fades = document.querySelectorAll(".fade");
       const narrow = () => innerWidth <= 820;
-      const engine = (window.__engine = AsciiBloom.create(document.getElementById("stage"), {
+      // the intro keeps its own fly-in; once formed, the flowers sway in a breeze
+      const engine = (window.__engine = AsciiBloom.create(document.getElementById("stage"), Alive.options(BOUQUETS["garden-mix"], {
         bouquet: BOUQUETS["garden-mix"],
         scatter: true,
+        swirl: 0,
+        scatterOrder: 0.5,
         interactive: true,
         speed: 0.75,
         startDelay: 0.9,
@@ -76,7 +80,7 @@
         fitWidth: narrow() ? 0.62 : 1,
         reserveBottom: () => (narrow() ? 200 : 0),
         onDone: () => fades.forEach((el) => el.classList.add("show")),
-      }));
+      })));
       document.getElementById("again").addEventListener("click", () => {
         fades.forEach((el) => el.classList.remove("show"));
         engine.replay();

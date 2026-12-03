@@ -491,6 +491,39 @@
         c.edge = n.some((k) => !windSet.has(k) || windSet.get(k) !== c.fid);
       }
     }
+    // Each flower's dots drawn once into its own picture (full, and dimmed
+    // inside where threads cover it); the breeze then only rotates pictures.
+    function buildGroupPictures() {
+      const dimIn = DOT ? 0.55 : 0.18;
+      const ps = Math.min(dpr, 1.25); // pictures don't need full retina resolution
+      for (const g of groups.values()) {
+        // one picture covers the flower's dots and its threads
+        const T = g.thread;
+        const x0 = Math.floor(T ? Math.min(T.x0, g.left - 2) : g.left - 2), y0 = Math.floor(T ? Math.min(T.y0, g.top - 2) : g.top - 2);
+        const x1 = Math.ceil(T ? Math.max(T.x0 + T.w, g.right + 2) : g.right + 2), y1 = Math.ceil(T ? Math.max(T.y0 + T.h, g.bot + 2) : g.bot + 2);
+        const w = x1 - x0, h = y1 - y0;
+        const make = (dim) => {
+          const cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.ceil(w * ps));
+          cv.height = Math.max(1, Math.ceil(h * ps));
+          const x = cv.getContext("2d");
+          x.setTransform(ps, 0, 0, ps, -x0 * ps, -y0 * ps);
+          x.font = ctx.font;
+          x.textBaseline = "top";
+          for (const c of g.cells) {
+            x.globalAlpha = dim && !c.edge ? dimIn : 1;
+            x.fillStyle = c.col;
+            glyph(x, c.ch, c.x, c.y, c.idx);
+          }
+          if (dim && T) {
+            x.globalAlpha = 1;
+            x.drawImage(T.cv, T.x0, T.y0, T.w, T.h);
+          }
+          return cv;
+        };
+        g.pic = { x0, y0, w, h, full: make(false), dim: T ? make(true) : null };
+      }
+    }
 
     function drawWind(t) {
       const gust = gustAt(t);
@@ -502,26 +535,58 @@
       wctx.clearRect(0, 0, W, H);
       if (!threadFrom) threadFrom = t;
       const fade = clamp((t - threadFrom) / 1.6, 0, 1); // threads grow in over the letters
+      const R = o.repelRadius;
       for (const g of groups.values()) {
-        for (const c of g.cells) {
-          const rx = c.x + cellW / 2 - g.px, ry = c.y + cellH / 2 - g.py;
-          const x = g.px + rx * g.cos - ry * g.sin - cellW / 2, y = g.py + rx * g.sin + ry * g.cos - cellH / 2;
-          if (Math.random() < 0.0015 * gust) c.fl = t; // a petal catches the breeze
-          const ch = c.fl && t - c.fl < 0.2 ? RAMP[clamp(c.idx + ((c.gi % 5) - 2), 0, RAMP.length - 1)] : c.ch;
-          wctx.globalAlpha = g.thread && !c.edge ? 1 - (DOT ? 0.45 : 0.82) * fade : 1;
-          wctx.fillStyle = c.col;
-          glyph(wctx, ch, x, y, c.idx);
-        }
-        if (g.thread && fade > 0) {
-          const T = g.thread;
-          wctx.globalAlpha = fade;
+        const near = o.interactive && (g.moving || (pointer.active && pointer.x > g.left - R && pointer.x < g.right + R && pointer.y > g.top - R && pointer.y < g.bot + R));
+        const P = g.pic;
+        if (P) {
           wctx.save();
           wctx.translate(g.px, g.py);
           wctx.transform(g.cos, g.sin, -g.sin, g.cos, 0, 0);
           wctx.translate(-g.px, -g.py);
-          wctx.drawImage(T.cv, T.x0, T.y0, T.w, T.h);
+          if (P.dim && fade > 0) {
+            if (fade < 1) {
+              wctx.globalAlpha = 1 - fade;
+              wctx.drawImage(P.full, P.x0, P.y0, P.w, P.h);
+            }
+            wctx.globalAlpha = fade;
+            wctx.drawImage(P.dim, P.x0, P.y0, P.w, P.h);
+          } else {
+            wctx.globalAlpha = 1;
+            wctx.drawImage(P.full, P.x0, P.y0, P.w, P.h);
+          }
           wctx.restore();
         }
+        if (!near) continue;
+        // the cursor or a finger pushes swaying dots aside: only the dots it
+        // touches are lifted out of the picture and drawn where they're pushed
+        let moving = false;
+        for (const c of g.cells) {
+          const rx = c.x + cellW / 2 - g.px, ry = c.y + cellH / 2 - g.py;
+          const x = g.px + rx * g.cos - ry * g.sin - cellW / 2, y = g.py + rx * g.sin + ry * g.cos - cellH / 2;
+          let tx = 0, ty = 0;
+          if (pointer.active) {
+            const dx = x + cellW / 2 - pointer.x, dy = y + cellH / 2 - pointer.y;
+            if (dx * dx + dy * dy < R * R) {
+              const d = Math.hypot(dx, dy) || 1, f = 1 - d / R, push = (f * R * 0.75 + f * f * R * 0.5) * (0.55 + (c.ph / 6.28) * 0.9);
+              tx = (dx / d) * push;
+              ty = (dy / d) * push;
+            }
+          }
+          if (!tx && !ty && !c.ox && !c.oy) continue;
+          c.ox += (tx - c.ox) * (tx || ty ? 0.22 : 0.07);
+          c.oy += (ty - c.oy) * (tx || ty ? 0.22 : 0.07);
+          if (Math.abs(c.ox) + Math.abs(c.oy) > 0.3) moving = true;
+          else c.ox = c.oy = 0;
+          wctx.globalCompositeOperation = "destination-out";
+          wctx.globalAlpha = 1;
+          wctx.fillRect(x - 0.5, y - 0.5, cellW + 1, cellH + 1);
+          wctx.globalCompositeOperation = "source-over";
+          wctx.globalAlpha = g.thread && !c.edge ? 1 - (DOT ? 0.45 : 0.82) * fade : 1;
+          wctx.fillStyle = c.col;
+          glyph(wctx, c.ch, x + c.ox, y + c.oy, c.idx);
+        }
+        g.moving = moving;
       }
       wctx.globalAlpha = 1;
     }
@@ -611,6 +676,7 @@
       }
       buildGroups();
       if (o.alive.threads !== false) buildThreads();
+      buildGroupPictures();
       maskPix = colorPix = null; // only needed while building
       computeFocus();
     }

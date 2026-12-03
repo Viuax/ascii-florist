@@ -327,6 +327,8 @@ export const cases = [
           overlap: !!(a && b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom),
         };
       });
+      const a = await page.evaluate(() => window.__engine.alive);
+      assert(a && a.breeze > 50, "intro flowers sway: " + JSON.stringify(a));
       assert(r.leftLink, "left side with gallery link not visible");
       assert(r.rightShop, "right side must link to the shop");
       assert(!r.overlap, "side panels overlap");
