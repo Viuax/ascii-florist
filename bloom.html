@@ -75,6 +75,7 @@
   <script src="js/flora-gifts.js"></script>
   <script src="js/flora-wraps.js"></script>
   <script src="js/compose.js"></script>
+  <script src="js/alive.js"></script>
   <script src="js/letter.js"></script>
   <script>
     (function () {
@@ -138,11 +139,9 @@
       const anchor = bouquet.envelopeAnchor;
       let button = null;
 
-      const engine = (window.__engine = AsciiBloom.create(document.getElementById("stage"), {
+      const engine = (window.__engine = AsciiBloom.create(document.getElementById("stage"), Alive.options(bouquet, {
         bouquet,
-        scatter: true,
-        scatterOrder: 0.12,
-        speed: 0.8,
+        speed: 0.9,
         fitWidth: !item.c && bouquet.width > bouquet.height && innerWidth < innerHeight ? 0.7 : 1,
         reserveBottom: 40,
         decorate: note ? (P) => Flora.envelope(P, Object.assign({ color: note.env }, anchor)) : null,
@@ -159,7 +158,7 @@
           document.body.append(button);
           place();
         },
-      }));
+      })));
 
       function place() {
         if (!button) return;

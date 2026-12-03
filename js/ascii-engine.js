@@ -84,7 +84,11 @@
         cellSize: null,
         fitWidth: 1, // <1 lets the bouquet's outer leaf tips run off narrow screens
         glow: 1.3,
-        scatter: false, // characters fly in from all over the screen
+        scatter: false,
+        swirl: 0, // extra turn (radians) characters make around the centre while flying in
+        // Once formed, the bouquet comes alive (see js/alive.js):
+        //   {breeze: bool, swap(withMovingParts), sprites(scene) -> [{box, frames:[fn(P)], pick(t, n, since)}]}
+        alive: null,
         scatterOrder: 0.5, // 0 = every part forms at once, 1 = strictly in drawing order
         interactive: false,
         repelRadius: 95, // soft light bloom behind the characters (0 = off)
@@ -96,6 +100,8 @@
     const ctx = canvas.getContext("2d");
     const layer = document.createElement("canvas");
     const lctx = layer.getContext("2d");
+    const wlayer = document.createElement("canvas"); // swaying flowers, redrawn every frame
+    const wctx = wlayer.getContext("2d");
     // glow: the settled layer halved a few times then stretched back up = cheap blur
     const glowSteps = [2, 4, 8, 16].map(() => {
       const c = document.createElement("canvas");
@@ -103,7 +109,9 @@
     });
 
     const TOTAL = (bouquet.duration || 7.5) * o.speed;
-    const RISE = o.scatter ? 1.9 : 1.0 * Math.sqrt(o.speed);
+    const RISE = o.swirl ? 2.6 : o.scatter ? 1.9 : 1.0 * Math.sqrt(o.speed);
+    const TAU = Math.PI * 2;
+    let spriteFrames = [], spriteFrom = 0;
     const JITTER = 0.4 * o.speed;
     const TW_LIFE = 0.8;
 
@@ -132,7 +140,7 @@
       W = Math.max(1, rect.width);
       H = Math.max(1, rect.height);
       dpr = Math.min(window.devicePixelRatio || 1, 2);
-      for (const c of [canvas, layer]) {
+      for (const c of [canvas, layer, wlayer]) {
         c.width = Math.round(W * dpr);
         c.height = Math.round(H * dpr);
       }
@@ -141,7 +149,7 @@
         g.c.height = Math.max(1, Math.ceil((H * dpr) / Math.pow(2, i + 1)));
       });
       cellH = o.cellSize || clamp(Math.round(Math.min(H / 125, W / 80)), 5, 11);
-      for (const c of [ctx, lctx]) {
+      for (const c of [ctx, lctx, wctx]) {
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         c.font = `bold ${cellH}px ${FONT}`;
         c.textBaseline = "top";
@@ -216,7 +224,8 @@
             }
             continue;
           }
-          const k = clamp((lum + (noise - 0.5) * 26 - 12) / 230, 0, 1);
+          const cn = ((r * 131 + c * 71) % 97) / 97;
+          const k = clamp((lum + (cn - 0.5) * 26 - 12) / 230, 0, 1);
           const idx = Math.round(Math.pow(k, 0.85) * last);
           const mx = Math.max(sr, sg, sb);
           const gain = Math.min(255 / mx, 1.12);
@@ -230,6 +239,7 @@
             hi: `rgb(${rgb.map((v) => Math.min(255, v + 70)).join(",")})`,
             reveal: o.scatter ? o.startDelay + (t * o.scatterOrder + rnd() * (1 - o.scatterOrder)) * TOTAL : o.startDelay + t * TOTAL + rnd() * JITTER,
             sx: rnd() * W, sy: rnd() * H, ph: rnd() * 6.28, wch: RAMP[Math.floor(rnd() * RAMP.length)],
+            sa: rnd() * TAU, sr: Math.max(W, H) * (0.18 + rnd() * 0.55),
             gi: r * cols + c, ox: 0, oy: 0, dist: false,
             tw: 0,
           });
@@ -240,6 +250,238 @@
       cells.sort((a, b) => a.reveal - b.reveal);
       endT = cells.length ? cells[cells.length - 1].reveal + RISE : 0;
       computeFocus();
+    }
+
+    // Animated parts: each frame is drawn and sampled into characters once.
+    function sampleFrame(fn, box, minLum) {
+      const cw = Math.ceil(W), ch = Math.ceil(H);
+      const cv = document.createElement("canvas");
+      cv.width = cw;
+      cv.height = ch;
+      const x = cv.getContext("2d", { willReadFrequently: true });
+      x.setTransform(fit.s, 0, 0, fit.s, fit.ox, fit.oy);
+      fn(makePainter(x, "color"));
+      const a = toScreen(box.x, box.y), b = toScreen(box.x + box.w, box.y + box.h);
+      const c0 = clamp(Math.floor((a.x - gx) / cellW), 0, cols - 1), c1 = clamp(Math.ceil((b.x - gx) / cellW), 0, cols - 1);
+      const r0 = clamp(Math.floor((a.y - gy) / cellH), 0, rows - 1), r1 = clamp(Math.ceil((b.y - gy) / cellH), 0, rows - 1);
+      const px0 = Math.max(0, Math.floor(gx + c0 * cellW)), py0 = Math.max(0, Math.floor(gy + r0 * cellH));
+      const pw = Math.min(cw, Math.ceil(gx + (c1 + 1) * cellW)) - px0, ph = Math.min(ch, Math.ceil(gy + (r1 + 1) * cellH)) - py0;
+      if (pw <= 0 || ph <= 0) return [];
+      const d = x.getImageData(px0, py0, pw, ph).data, out = [], last = RAMP.length - 1;
+      for (let r = r0; r <= r1; r++) {
+        const y0 = Math.floor(gy + r * cellH), y1 = Math.min(ch, Math.floor(gy + (r + 1) * cellH));
+        for (let c = c0; c <= c1; c++) {
+          const xa = Math.floor(gx + c * cellW), xb = Math.min(cw, Math.floor(gx + (c + 1) * cellW));
+          let sr = 0, sg = 0, sb = 0, n = 0;
+          for (let yy = y0; yy < y1; yy++) {
+            for (let xx = xa; xx < xb; xx++) {
+              const i = ((yy - py0) * pw + (xx - px0)) * 4;
+              if (i < 0 || i >= d.length) continue;
+              sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; n++;
+            }
+          }
+          if (!n) continue;
+          sr /= n; sg /= n; sb /= n;
+          const lum = 0.299 * sr + 0.587 * sg + 0.114 * sb;
+          if (lum < (minLum == null ? 45 : minLum)) continue; // faint sprite edges stay see-through
+          const noise = ((r * 131 + c * 71) % 97) / 97;
+          const k = clamp((lum + (noise - 0.5) * 26 - 12) / 230, 0, 1);
+          const idx = Math.round(Math.pow(k, 0.85) * last);
+          const mx = Math.max(sr, sg, sb), gain = Math.min(255 / mx, 1.12);
+          const rgb = [sr * gain, sg * gain, sb * gain].map((v) => Math.round(Math.min(255, v)));
+          out.push({
+            x: gx + c * cellW, y: gy + r * cellH, ch: RAMP[idx], idx, rgb, col: `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`,
+            hi: `rgb(${rgb.map((v) => Math.min(255, v + 70)).join(",")})`, gi: r * cols + c, tw: 0, dist: false, ox: 0, oy: 0,
+          });
+        }
+      }
+      return out;
+    }
+    let cellsBefore = null, cellsAfter = null, swapped = false;
+    let windSet = null, windCells = [], petals = [], lastPetal = 0;
+    // Which cells are flowers: draw the scene with flowers white and everything else black.
+    function maskCells(draw) {
+      const cw = Math.ceil(W), ch = Math.ceil(H);
+      const cv = document.createElement("canvas");
+      cv.width = cw;
+      cv.height = ch;
+      const x = cv.getContext("2d", { willReadFrequently: true });
+      x.setTransform(fit.s, 0, 0, fit.s, fit.ox, fit.oy);
+      x.imageSmoothingEnabled = false;
+      const col = (P) => (P.part === "flower" ? `rgb(${P.fid % 256},${Math.floor(P.fid / 256)},200)` : "#000");
+      const P = {
+        ctx: x, mode: "mask", part: "other", fid: 0, nextId: 0,
+        fill() { x.fillStyle = col(this); x.fill(); },
+        stroke(c, t, lw) { x.lineWidth = lw; x.strokeStyle = col(this); x.stroke(); },
+        detail() {},
+      };
+      draw(P);
+      // cell -> id of the flower or leaf covering it (fully covered pixels only)
+      const d = x.getImageData(0, 0, cw, ch).data, map = new Map();
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.3], [0.75, 0.3], [0.25, 0.7], [0.75, 0.7]]) {
+            const px = Math.min(cw - 1, Math.floor(gx + (c + fx) * cellW)), py = Math.min(ch - 1, Math.floor(gy + (r + fy) * cellH));
+            const i = (py * cw + px) * 4;
+            if (d[i + 2] === 200) {
+              map.set(r * cols + c, d[i] + d[i + 1] * 256);
+              break;
+            }
+          }
+        }
+      }
+      return map;
+    }
+    // A soft breeze: the overall strength drifts, with an occasional gentle gust.
+    const gustAt = (t) => 0.8 + 0.2 * Math.sin(t * 0.5) + 0.35 * Math.pow(Math.max(0, Math.sin(t * 0.23 + 1.3)), 6);
+    let groups = new Map();
+    function buildGroups() {
+      groups = new Map();
+      for (const c of windCells) {
+        let g = groups.get(c.fid);
+        if (!g) groups.set(c.fid, (g = { n: 0, sx: 0, sy: 0, top: 1e9, bot: -1e9 }));
+        g.n++;
+        g.sx += c.x + cellW / 2;
+        g.sy += c.y + cellH / 2;
+        g.top = Math.min(g.top, c.y);
+        g.bot = Math.max(g.bot, c.y + cellH);
+      }
+      for (const [id, g] of groups) {
+        const h = (Math.sin(id * 12.9898) * 43758.5453) % 1, h2 = (Math.sin(id * 78.233) * 12345.678) % 1;
+        g.cx = g.sx / g.n;
+        g.cy = g.sy / g.n;
+        const half = Math.max(cellH, (g.bot - g.top) / 2);
+        // each head nods around a point on its stem, below it
+        g.px = g.cx;
+        g.py = g.cy + half * 1.8;
+        g.ph = Math.abs(h) * 6.283;
+        g.w = 1.3 + Math.abs(h2) * 0.9;
+        g.amp = 0.045 + Math.abs(h2) * 0.035; // radians: a few degrees
+        g.cos = 1;
+        g.sin = 0;
+      }
+    }
+    function drawWind(t) {
+      const gust = gustAt(t);
+      for (const g of groups.values()) {
+        const a = g.amp * (Math.sin(t * g.w + g.ph) * gust + 0.35 * (gust - 0.8) * 2);
+        g.cos = Math.cos(a);
+        g.sin = Math.sin(a);
+      }
+      wctx.clearRect(0, 0, W, H);
+      for (const c of windCells) {
+        const g = groups.get(c.fid);
+        const rx = c.x + cellW / 2 - g.px, ry = c.y + cellH / 2 - g.py;
+        const x = g.px + rx * g.cos - ry * g.sin - cellW / 2, y = g.py + rx * g.sin + ry * g.cos - cellH / 2;
+        if (Math.random() < 0.0015 * gust) c.fl = t; // a petal catches the breeze
+        const ch = c.fl && t - c.fl < 0.2 ? RAMP[clamp(c.idx + ((c.gi % 5) - 2), 0, RAMP.length - 1)] : c.ch;
+        wctx.fillStyle = c.col;
+        wctx.fillText(ch, x, y);
+      }
+    }
+    // loose petals blown off the flowers
+    const PETAL_CH = "o*'`.";
+    function drawPetals(t, dt) {
+      if (!windCells.length) return;
+      const g = gustAt(t);
+      if (petals.length < 10 && t - lastPetal > 0.9 / g) {
+        lastPetal = t;
+        const src = windCells[Math.floor(Math.random() * windCells.length)];
+        if (src.rgb[0] > src.rgb[1] * 1.4 || src.rgb[1] > 200) {
+          petals.push({ x: src.x, y: src.y, vx: (18 + Math.random() * 26) * (W / 1200 + 0.5), vy: 6 + Math.random() * 14, born: t, life: 4 + Math.random() * 3, ph: Math.random() * 6.28, col: src.col, s: 1, ch: PETAL_CH[Math.floor(Math.random() * PETAL_CH.length)] });
+        }
+      }
+      ctx.shadowBlur = cellH * 0.8;
+      const font = ctx.font;
+      for (let i = petals.length - 1; i >= 0; i--) {
+        const p = petals[i], age = t - p.born;
+        if (age > p.life || p.x > W + 20) { petals.splice(i, 1); continue; }
+        p.x += p.vx * g * dt;
+        p.y += (p.vy + Math.sin(age * 3 + p.ph) * 18) * dt;
+        ctx.globalAlpha = Math.min(1, age * 2) * Math.min(1, (p.life - age) / 1.2);
+        ctx.shadowColor = ctx.fillStyle = p.col;
+        // petals tumble: the glyph thins as it turns edge-on
+        ctx.font = `bold ${Math.round(cellH * p.s)}px ${FONT}`;
+        ctx.fillText(Math.sin(age * 4 + p.ph) > -0.4 ? p.ch : "'", p.x + Math.sin(age * 2 + p.ph) * cellW, p.y);
+      }
+      ctx.font = font;
+      ctx.globalAlpha = 1;
+      ctx.shadowBlur = 0;
+    }
+    let spriteList = [];
+    function resetAlive() {
+      cellsBefore = cells;
+      cellsAfter = null;
+      swapped = false;
+      spriteFrom = 0;
+      spriteList = [];
+      spriteFrames = [];
+      windSet = null;
+      windCells = [];
+      petals = [];
+    }
+    // Built once the bouquet has formed (not on every rebuild while someone edits):
+    // the picture without the moving parts, which flowers sway, and the sprite frames.
+    function buildAlive() {
+      const A = o.alive;
+      const scene = bouquet.build(mulberry32(bouquet.seed || 1));
+      A.swap(false);
+      try {
+        cellsAfter = sampleFrame((P) => {
+          bouquet.draw(P, scene);
+          if (o.decorate) o.decorate(P);
+        }, { x: -1e4, y: -1e4, w: 2e4, h: 2e4 }, 12);
+        windSet = A.breeze ? maskCells((P) => bouquet.draw(P, scene)) : null;
+      } finally {
+        A.swap(true);
+      }
+      spriteList = (A.sprites && A.sprites(scene)) || [];
+      spriteFrames = spriteList.map((sp) => sp.frames.map((fn) => sampleFrame(fn, sp.box)));
+    }
+    function doSwap() {
+      if (swapped) return;
+      buildAlive();
+      swapped = true;
+      cells = cellsAfter.map((c) => Object.assign({}, c, { tw: 0, dist: false, ph: ((c.gi * 7919) % 628) / 100 }));
+      twinkles = [];
+      lctx.clearRect(0, 0, W, H);
+      windCells = [];
+      for (const c of cells) {
+        if (windSet && windSet.has(c.gi)) {
+          c.dist = true; // swaying cells live on their own layer and skip the twinkle
+          c.fid = windSet.get(c.gi);
+          windCells.push(c);
+        } else drawLayer(c);
+      }
+      buildGroups();
+      computeFocus();
+    }
+    function unswap() {
+      if (cellsBefore) cells = cellsBefore;
+      resetAlive();
+      wctx.clearRect(0, 0, W, H);
+    }
+    function drawSprites(t) {
+      if (!spriteFrames.length || !swapped) return;
+      if (!spriteFrom) spriteFrom = t;
+      spriteList.forEach((sp, i) => {
+        const frames = spriteFrames[i];
+        const f = frames[spriteFrom ? clamp(sp.pick(t, frames.length, t - spriteFrom) | 0, 0, frames.length - 1) : 0];
+        const off = { dx: 0, dy: 0 };
+        if (!sp.wind) for (const c of f) {
+          ctx.fillStyle = "#000";
+          ctx.fillRect(c.x - 0.5, c.y, cellW + 1, cellH);
+        }
+        // a soft glow so moving parts match the rest of the picture
+        ctx.shadowBlur = cellH * 1.2;
+        for (const c of f) {
+          ctx.shadowColor = c.col;
+          ctx.fillStyle = c.col;
+          ctx.fillText(c.ch, c.x + off.dx, c.y + off.dy);
+        }
+        ctx.shadowBlur = 0;
+      });
+      ctx.globalAlpha = 1;
     }
 
     function drawLayer(c) {
@@ -299,18 +541,23 @@
         ctx.globalAlpha = 0.5 * Math.min(1, t / 0.8);
         for (let i = ptr; i < cells.length; i++) {
           const c = cells[i];
-          ctx.fillText(c.wch, c.sx + Math.sin(t * 0.8 + c.ph) * 6, c.sy + Math.cos(t * 0.6 + c.ph) * 6);
+          if (o.swirl) {
+            const a = c.sa + t * 0.35, r = c.sr * (1 + 0.05 * Math.sin(t * 1.3 + c.ph));
+            ctx.fillText(c.wch, W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
+          } else ctx.fillText(c.wch, c.sx + Math.sin(t * 0.8 + c.ph) * 6, c.sy + Math.cos(t * 0.6 + c.ph) * 6);
         }
         ctx.globalAlpha = 1;
       }
 
+      if (windCells.length) drawWind(t);
       if (o.glow > 0) {
         let src = layer;
-        for (const g of glowSteps) {
+        glowSteps.forEach((g, i) => {
           g.x.clearRect(0, 0, g.c.width, g.c.height);
           g.x.drawImage(src, 0, 0, g.c.width, g.c.height);
+          if (i === 0 && windCells.length) g.x.drawImage(wlayer, 0, 0, g.c.width, g.c.height);
           src = g.c;
-        }
+        });
         const small = glowSteps[glowSteps.length - 2].c; // 1/8 scale
         const smaller = src; // 1/16 scale
         ctx.globalCompositeOperation = "lighter";
@@ -324,6 +571,7 @@
         ctx.globalCompositeOperation = "source-over";
       }
       ctx.drawImage(layer, 0, 0, W, H);
+      if (windCells.length) ctx.drawImage(wlayer, 0, 0, W, H);
 
       // characters still rising into place
       const rise = cellH * 3.2;
@@ -335,7 +583,15 @@
         } else c.g = c.ch;
         ctx.globalAlpha = Math.min(1, p * 1.8);
         ctx.fillStyle = p < 0.55 ? c.hi : c.col;
-        if (o.scatter) {
+        if (o.swirl) {
+          // spiral in: angle and radius both travel to the target, plus one extra turn
+          const q = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+          const a0 = c.sa + c.reveal * 0.35, tx = c.x - W / 2, ty = c.y - H / 2;
+          let da = (((Math.atan2(ty, tx) - a0) % TAU) + TAU) % TAU;
+          const a = a0 + (da + o.swirl) * q, r = c.sr + (Math.hypot(tx, ty) - c.sr) * q;
+          ctx.globalAlpha = 0.45 + 0.55 * Math.min(1, p * 1.4);
+          ctx.fillText(c.g, W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r);
+        } else if (o.scatter) {
           const q = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
           ctx.globalAlpha = 0.5 + 0.5 * Math.min(1, p * 1.5);
           ctx.fillText(c.g, c.sx + (c.x - c.sx) * q, c.sy + (c.y - c.sy) * q);
@@ -344,6 +600,7 @@
       ctx.globalAlpha = 1;
 
       if (!done && ptr >= cells.length && active.length === 0) done = true;
+      if (done && o.alive && !swapped && !reduceMotion) doSwap();
       if (done && !notified) {
         notified = true;
         if (o.onDone) o.onDone();
@@ -404,6 +661,8 @@
           ctx.fillText(p > 0.85 ? c.ch : c.g2, c.x, c.y);
         }
       }
+      drawSprites(t);
+      drawPetals(t, dt);
     }
 
     function repel(t) {
@@ -488,6 +747,7 @@
     function build() {
       setupCanvas();
       rasterize();
+      resetAlive();
     }
 
     let resizeTimer = 0;
@@ -511,9 +771,11 @@
       replay() {
         done = false;
         notified = false;
+        unswap();
         start(0);
       },
       showFinal() {
+        unswap();
         start(endT + 0.01);
       },
       rebuild() {
@@ -522,6 +784,9 @@
       },
       get done() {
         return done;
+      },
+      get alive() {
+        return { breeze: windCells.length, sprites: spriteList.length };
       },
       get scale() {
         return fit.s;

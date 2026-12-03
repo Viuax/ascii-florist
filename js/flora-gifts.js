@@ -84,6 +84,7 @@
       ctx.setLineDash([]);
     });
 
+    if (o.armOnly) return armOnly();
     // tail (kitten) and ears behind the head
     if (o.kind === "kitten") {
       ctx.beginPath();
@@ -131,8 +132,19 @@
       E(s * 0.25, -0.085, 0.078, 0.068, 0, pad, t + 0.04);
       stitch(s * 0.25, -0.085, 0.078, 0.068);
     }
-    // arms
+    // arms (one can be left out and drawn separately to wave)
+    function armOnly() {
+      const s = o.armOnly.s, piv = { x: px(s * 0.2), y: py(-0.56) };
+      ctx.save();
+      ctx.translate(piv.x, piv.y);
+      ctx.rotate(-s * o.armOnly.ang);
+      ctx.translate(-piv.x, -piv.y);
+      E(s * 0.27, -0.43, 0.088, 0.17, s * 0.5, limb, t + 0.04, true);
+      E(s * 0.335, -0.3, 0.055, 0.048, 0, pad, t + 0.05);
+      ctx.restore();
+    }
     for (const s of [-1, 1]) {
+      if (o.skipArm === s) continue;
       E(s * 0.27, -0.43, 0.088, 0.17, s * 0.5, limb, t + 0.04, true);
       E(s * 0.335, -0.3, 0.055, 0.048, 0, pad, t + 0.05);
       if (S.stripes) P.detail(() => {
@@ -304,15 +316,27 @@
   function candle(P, o) {
     const ctx = P.ctx, w = o.w, x = o.x, y = o.y, t = o.t, h = w * 1.15;
     const wax = WAX[o.variant] || WAX.vanilla;
-    // glow
-    ctx.beginPath();
-    ctx.arc(x, y - h - w * 0.24, w * 0.36, 0, TAU);
-    P.fill((cx) => {
-      const g = cx.createRadialGradient(x, y - h - w * 0.24, 0, x, y - h - w * 0.24, w * 0.36);
-      g.addColorStop(0, "rgba(255,200,110,0.32)");
-      g.addColorStop(1, "rgba(255,160,60,0)");
-      return g;
-    }, t + 0.1);
+    if (o.flameOnly) return flame();
+    function flame() {
+      const k = o.flameK || 1, sw = o.flameSway || 0, gl = o.glow || 0.32;
+      ctx.beginPath();
+      ctx.arc(x, y - h - w * 0.24, w * 0.5 * k, 0, TAU);
+      P.fill((cx) => {
+        const g = cx.createRadialGradient(x, y - h - w * 0.24, 0, x, y - h - w * 0.24, w * 0.5 * k);
+        g.addColorStop(0, `rgba(255,200,110,${gl})`);
+        g.addColorStop(1, "rgba(255,160,60,0)");
+        return g;
+      }, t + 0.1);
+      const fy = y - h - w * 0.08;
+      ctx.beginPath();
+      ctx.moveTo(x, fy);
+      ctx.bezierCurveTo(x - w * 0.15 * k, fy - w * 0.05, x - w * 0.06 + sw * w * 0.3, fy - w * 0.25 * k, x + sw * w * 0.6, fy - w * 0.42 * k);
+      ctx.bezierCurveTo(x + w * 0.06 + sw * w * 0.3, fy - w * 0.25 * k, x + w * 0.15 * k, fy - w * 0.05, x, fy);
+      P.fill(lin(x, fy, x, fy - w * 0.42 * k, [[0, rgb(255, 252, 230)], [0.45, rgb(255, 216, 110)], [1, rgb(250, 130, 40)]]), t + 0.12);
+    }
+    body();
+    if (!o.noFlame) flame();
+    function body() {
     ctx.beginPath();
     ctx.rect(x - w / 2, y - h, w, h);
     P.fill(lin(x - w / 2, 0, x + w / 2, 0, [[0, rgb(150, 160, 166)], [0.25, rgb(230, 236, 240)], [0.7, rgb(190, 198, 204)], [1, rgb(130, 140, 146)]]), t);
@@ -326,13 +350,6 @@
     ctx.moveTo(x, y - h * 0.82);
     ctx.lineTo(x, y - h - w * 0.08);
     P.stroke(rgb(60, 50, 40), t + 0.04, w * 0.03);
-    // flame
-    const fy = y - h - w * 0.08;
-    ctx.beginPath();
-    ctx.moveTo(x, fy);
-    ctx.bezierCurveTo(x - w * 0.14, fy - w * 0.05, x - w * 0.06, fy - w * 0.25, x, fy - w * 0.38);
-    ctx.bezierCurveTo(x + w * 0.06, fy - w * 0.25, x + w * 0.14, fy - w * 0.05, x, fy);
-    P.fill(lin(x, fy, x, fy - w * 0.38, [[0, rgb(255, 250, 220)], [0.5, rgb(255, 214, 110)], [1, rgb(250, 140, 50)]]), t + 0.12);
     P.detail(() => {
       outline(ctx, () => { ctx.beginPath(); ctx.rect(x - w / 2, y - h, w, h); }, 2.5, 0.5);
       ctx.fillStyle = "rgba(255,255,255,0.75)";
@@ -341,6 +358,7 @@
       ctx.font = `italic ${w * 0.14}px Georgia, serif`;
       ctx.fillText(o.variant === "rose" ? "rose" : "vanilla", x - w * 0.24, y - h * 0.38);
     });
+    }
   }
 
   // ---------- jewelry: open velvet box with a ring or necklace ----------

@@ -157,6 +157,33 @@ export const cases = [
     },
   },
   {
+    name: "bloom-alive",
+    url: () => "bloom.html?d=" + custom({ f: { rose: 8, daisy: 3 }, w: "blush", g: { teddy: "l", candle: "rose", balloon: "red", butterfly: "1" } }, { m: "hi" }),
+    waitMs: 14000,
+    check: async (page, size, { litRatio }) => {
+      const a = await page.evaluate(() => window.__engine.alive);
+      assert(a && a.breeze > 50, "flowers sway: " + JSON.stringify(a));
+      assert(a.sprites >= 3, "bear, candle and balloon move: " + JSON.stringify(a));
+      const grab = () => page.$eval("canvas", (c) => Array.from(c.getContext("2d").getImageData(0, 0, c.width, c.height).data.filter((_, i) => i % 64 === 0)));
+      const x = await grab();
+      await sleep(700);
+      const y = await grab();
+      let d = 0;
+      for (let i = 0; i < x.length; i++) if (Math.abs(x[i] - y[i]) > 40) d++;
+      assert(d > 200, "picture keeps moving after it formed: " + d);
+    },
+  },
+  {
+    name: "bloom-alive-ready",
+    url: "bloom.html?b=tulips",
+    waitMs: 12000,
+    sizes: ["phone"],
+    check: async (page) => {
+      const a = await page.evaluate(() => window.__engine.alive);
+      assert(a && a.breeze > 50 && a.sprites === 0, "ready-made tulips sway: " + JSON.stringify(a));
+    },
+  },
+  {
     name: "bloom-unpaid",
     url: () => "bloom.html#" + custom({ f: { rose: 5, daisy: 4 }, g: { chocolates: "l" } }, { m: "hi" }),
     waitMs: 9000,

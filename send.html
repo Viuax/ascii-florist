@@ -96,6 +96,7 @@
   <script src="js/bouquets/tulips.js"></script>
   <script src="js/catalog.js"></script>
   <script src="js/shop-data.js"></script>
+  <script src="js/alive.js"></script>
   <script>
     (function () {
       const S = FlowerShare;
@@ -132,16 +133,14 @@
       const syncLook = () => (look.href = S.itemLink(payload(), "", location.href));
       syncLook();
 
-      const engine = (window.__engine = AsciiBloom.create(document.getElementById("preview"), {
+      const engine = (window.__engine = AsciiBloom.create(document.getElementById("preview"), Alive.options(bouquet, {
         bouquet,
-        scatter: true,
-        scatterOrder: 0.12,
         speed: 0.75,
         fitWidth: bouquet.width > bouquet.height && innerWidth < 860 ? 0.7 : 1,
         decorate: (P) => {
           if (S.hasNote(S.clampNote(note()))) Flora.envelope(P, Object.assign({ color: env }, bouquet.envelopeAnchor));
         },
-      }));
+      })));
 
       // Rebuild the preview at most every 300 ms, only when the envelope changes.
       let shown = "", timer = 0;

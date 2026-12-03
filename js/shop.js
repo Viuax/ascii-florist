@@ -41,17 +41,15 @@
 
   // ---------- preview ----------
   const bouquet = Compose.bouquet(spec);
-  const engine = (window.__engine = AsciiBloom.create($("preview"), {
+  const engine = (window.__engine = AsciiBloom.create($("preview"), Alive.options(bouquet, {
     bouquet,
-    scatter: true,
-    scatterOrder: 0.12,
     speed: 0.6,
     padding: 10,
     glow: 1.1,
     decorate: (P) => {
       if (S.hasNote(S.clampNote(note))) Flora.envelope(P, Object.assign({ color: note.env }, bouquet.envelopeAnchor));
     },
-  }));
+  })));
   let previewTimer = 0;
   function refreshPreview() {
     clearTimeout(previewTimer);

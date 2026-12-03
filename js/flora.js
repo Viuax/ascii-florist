@@ -508,7 +508,7 @@
           [0.55, rgb(col.mid[0], col.mid[1], col.mid[2], br)],
           [1, rgb(col.lip[0], col.lip[1], col.lip[2], br)],
         ]),
-        [c0.x, c0.y, r.t + (1 - p.ring) * 0.05, c1.x, c1.y, r.t + 0.1 + p.ring * 0.08]
+        [c0.x, c0.y, r.t + p.ring * 0.16, c1.x, c1.y, r.t + 0.06 + p.ring * 0.2]
       );
       P.detail(() => {
         const lip = pts.slice(0, N + 1);
@@ -691,7 +691,7 @@
   }
 
   // ---------- envelope tucked into the bouquet ----------
-  const ENVELOPE_RGB = { cream: [236, 224, 196], pink: [240, 170, 190], sage: [170, 190, 150] };
+  const ENVELOPE_RGB = { cream: [236, 224, 196], pink: [240, 170, 190], sage: [170, 190, 150], white: [252, 252, 248] };
   // o: {x, y (centre), w, color: "cream"|"pink"|"sage", t = 0.95}
   function envelope(P, o) {
     const ctx = P.ctx;
