@@ -2,6 +2,7 @@
 
 Send a bouquet made of ASCII characters, with a note in an envelope. Pick a ready-made bouquet or build your own in the shop (26 flowers, wraps, ribbons, gifts). Previewing is free; the link is paid.
 
+
 - `npm run dev`: the whole site plus the payment API at http://localhost:8787 (demo payments, no money taken)
 - `npm test`: unit tests
 - `npm run smoke`: browser smoke tests (needs Google Chrome; starts its own dev server)
