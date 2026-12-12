@@ -424,7 +424,8 @@
       }, "card");
     }
     $("stems").textContent = `${stems} / ${D.RULES.maxStems} stems`;
-    const total = D.money(stems ? p.total : 0);
+    // the sum of the lines shown, even before the first flower (the wrap is priced too)
+    const total = D.money(p.total);
     $("total").textContent = total;
     $("barTotal").textContent = total;
     const free = (window.FLORIST_CONFIG || {}).freeLinks;

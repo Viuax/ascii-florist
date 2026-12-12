@@ -71,7 +71,12 @@ a { color: inherit; }
   gap: 12px;
   padding: max(10px, env(safe-area-inset-top)) 16px 0;
 }
-.topbar .mark { font: italic 18px var(--serif); text-decoration: none; }
+.topbar .mark { font: italic 18px var(--serif); text-decoration: none; white-space: nowrap; }
+@media (max-width: 420px) {
+  .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .topbar .btn { letter-spacing: 0; font-size: 12px; }
+  .topbar .mark { font-size: 16px; }
+}
 
 /* footer on inner pages */
 .site-foot {

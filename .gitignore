@@ -4,3 +4,4 @@ node_modules/
 tests/visual/out/
 .wrangler/
 worker/.dev.vars
+tests/visual/_shot.mjs
