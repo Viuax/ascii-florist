@@ -117,6 +117,8 @@ export const cases = [
       assert(!r.tag, "no preview tag on a paid link");
       assert(r.env, "envelope on a paid link with a note");
       assert(r.occ === "happy birthday", "occasion " + r.occ);
+      await page.waitForSelector("#reply.show", { timeout: 10000 });
+      assert((await page.$eval("#reply a", (a) => a.textContent)) === "send flowers back →", "reply link on a paid link");
     },
   },
   {
@@ -248,7 +250,11 @@ export const cases = [
       return "bloom.html#" + forged + "." + sig;
     },
     waitMs: 4000,
-    check: async (page) => assert(await page.$("#preview-tag"), "tampered link must show the preview tag"),
+    check: async (page) => {
+      assert(await page.$("#preview-tag"), "tampered link must show the preview tag");
+      await sleep(6000);
+      assert(!(await page.$("#reply")), "no reply link on a preview");
+    },
   },
   {
     name: "bloom-letter",

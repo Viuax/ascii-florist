@@ -9,6 +9,7 @@
   <meta property="og:description" content="A bouquet, written in letters. Open it and watch it grow.">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <meta name="robots" content="noindex">
   <link rel="stylesheet" href="css/site.css">
   <style>
@@ -56,6 +57,12 @@
     }
     .preview-tag .label { color: var(--accent); }
     .preview-tag .btn { min-height: 36px; font-size: 12px; padding: 0; }
+    .reply {
+      position: fixed; left: 50%; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 3; transform: translateX(-50%);
+      opacity: 0; transition: opacity 1.6s ease; pointer-events: none;
+    }
+    .reply.show { opacity: 1; pointer-events: auto; }
+    .reply .btn { color: var(--dim); font-size: 12px; text-shadow: 0 0 8px #000; }
     .notice { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 16px; }
     .notice > div { max-width: 26em; padding: 24px; text-align: center; }
     .notice p { margin: 0 0 10px; }
@@ -166,6 +173,7 @@
         onDone: () => {
           const o = document.getElementById("occasion");
           if (o) o.classList.add("show");
+          offerReply();
           if (!note || button) return;
           engine.setFocus({ x: anchor.x, y: anchor.y, r: anchor.w * 0.8 });
           button = document.createElement("button");
@@ -177,6 +185,22 @@
           place();
         },
       })));
+
+      // once the bouquet has grown: a quiet way for them to send flowers too
+      // (not on previews, which carry their own "make your own" tag)
+      function offerReply() {
+        if (document.getElementById("reply")) return;
+        setTimeout(() => {
+          if (document.getElementById("preview-tag")) return;
+          const el = document.createElement("div");
+          el.className = "reply";
+          el.id = "reply";
+          el.innerHTML = '<a class="btn" href="index.html"></a>';
+          el.firstChild.textContent = note ? "send flowers back →" : "send someone flowers →";
+          document.body.append(el);
+          requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("show")));
+        }, 5000);
+      }
 
       function place() {
         if (!button) return;
