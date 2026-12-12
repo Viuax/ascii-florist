@@ -90,3 +90,6 @@ a { color: inherit; }
 .site-foot a { color: var(--dim); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
 .site-foot a:hover, .site-foot a:focus-visible { color: var(--accent); outline: none; }
 .site-foot .mark { font: italic 15px var(--serif); color: var(--ink); }
+
+/* read by screen readers and search engines, not shown */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
