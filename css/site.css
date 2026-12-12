@@ -65,12 +65,15 @@ a { color: inherit; }
 
 /* back link at the top of inner pages */
 .topbar {
-  display: flex;
+  /* left button · centred mark · optional right button */
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
   padding: max(10px, env(safe-area-inset-top)) 16px 0;
 }
+.topbar > :first-child { justify-self: start; }
+.topbar > :nth-child(3) { justify-self: end; }
 .topbar .mark { font: italic 18px var(--serif); text-decoration: none; white-space: nowrap; }
 @media (max-width: 420px) {
   .topbar { gap: 6px; padding-left: 8px; padding-right: 8px; }
