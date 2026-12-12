@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>How it works · ascii florist</title>
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <meta name="description" content="How ascii florist works: pick or build a bouquet written in letters, add a note, and send it as a link. Questions, terms and privacy.">
+  <meta property="og:title" content="How it works · ascii florist">
+  <meta property="og:description" content="Pick or build a bouquet written in letters, add a note, and send it as a link.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://viuax.github.io/ascii-florist/og-bouquet.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="css/site.css">
+  <style>
+    main { max-width: 760px; margin: 0 auto; padding: 18px 16px 56px; }
+    h1 { font: italic 40px/1.1 var(--serif); margin: 18px 0 6px; }
+    h2 { font: italic 28px/1.2 var(--serif); margin: 56px 0 18px; }
+    h3 { font: 13px/1.5 var(--mono); color: var(--ink); margin: 0 0 4px; }
+    .lede { color: var(--dim); margin: 0 0 34px; }
+    p, li { color: var(--dim); }
+    section { scroll-margin-top: 16px; }
+    .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; counter-reset: step; }
+    .steps li { padding: 22px 18px 16px; counter-increment: step; }
+    .steps li::marker { content: none; }
+    .steps .n { display: block; color: var(--accent); margin-bottom: 8px; }
+    .steps .n::before { content: "0" counter(step) " ·"; }
+    .steps p { margin: 0; }
+    .cta { display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 26px; }
+    details { border-bottom: 1px dashed var(--line); }
+    summary { cursor: pointer; list-style: none; padding: 14px 0; min-height: 24px; color: var(--ink); }
+    summary::-webkit-details-marker { display: none; }
+    summary::before { content: "+ "; color: var(--accent); }
+    details[open] summary::before { content: "− "; }
+    summary:focus-visible { outline: 1px dashed var(--accent); }
+    details p { margin: 0 0 16px 1.4em; }
+    .terms p { margin: 0 0 14px; }
+    @media (max-width: 720px) {
+      h1 { font-size: 32px; }
+      .steps { grid-template-columns: 1fr; gap: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="topbar">
+    <a class="btn" href="index.html">← home</a>
+    <a class="mark" href="index.html">ascii florist</a>
+  </nav>
+  <main>
+    <h1>How it works</h1>
+    <p class="lede">Flowers written in letters, sent as a link. They open it, the envelope opens, and the bouquet grows on their screen.</p>
+
+    <ol class="steps">
+      <li class="ascii-box"><span class="n"></span><h3>Pick or build</h3><p>Choose a ready-made bouquet, or build your own from 26 flowers, wraps, ribbons and gifts.</p></li>
+      <li class="ascii-box"><span class="n"></span><h3>Write a note</h3><p>Add who it's for, a message and your name. It arrives in an envelope they open first.</p></li>
+      <li class="ascii-box"><span class="n"></span><h3>Send the link</h3><p>Preview it free. Pay once, get the link, and send it any way you like: a message, a DM, an email.</p></li>
+    </ol>
+    <div class="cta">
+      <a class="btn" href="gallery.html">browse bouquets →</a>
+      <a class="btn" href="shop.html">build your own →</a>
+    </div>
+
+    <section id="faq">
+      <h2>Questions</h2>
+      <details><summary>What does the person receive?</summary>
+        <p>A link. When they open it, an envelope appears; they tap it to read your note, and the bouquet draws itself in characters, sways and stays alive on the page. It works in any modern browser, on a phone or a computer. Nothing to install.</p></details>
+      <details><summary>How much does it cost?</summary>
+        <p>Ready-made bouquets have one price, shown on each card. A bouquet you build is priced by what's in it; the total updates as you go. Backgrounds are free. You pay once per link.</p></details>
+      <details><summary>Can I see it before I pay?</summary>
+        <p>Yes. Every bouquet has a free preview: "see it as they will" opens it exactly as they'll see it, with a preview label on it.</p></details>
+      <details><summary>How do I pay?</summary>
+        <p>Through byl.mn. Your link appears on the checkout page right after the payment goes through.</p></details>
+      <details><summary>How long does the link last?</summary>
+        <p>The link keeps working. Copy it when it appears: the checkout page shows it again for 90 days, after that only the copy you kept is left.</p></details>
+      <details><summary>Can I change the note after sending?</summary>
+        <p>No. A sent link can't be edited, so read the note in the preview first. If something went wrong, message us on Instagram.</p></details>
+      <details><summary>Can you make a bouquet just for one person?</summary>
+        <p>Yes. Custom development: tell us who it's for, the flowers they love, a painting or a song, and we design the bouquet from scratch. Message us on Instagram to ask.</p></details>
+      <details><summary>Something isn't working.</summary>
+        <p>Try opening the link in Safari or Chrome rather than inside another app. If it still doesn't work, message us on Instagram with the link and we'll sort it out.</p></details>
+    </section>
+
+    <section id="terms" class="terms">
+      <h2>Terms &amp; privacy</h2>
+      <p><b>What you buy.</b> A digital bouquet: a link to an animated drawing with your note. Nothing is delivered by post.</p>
+      <p><b>Refunds.</b> If you paid and didn't get a working link, message us and we'll fix it or refund you. Because the link is delivered right away, we don't refund a working link once it's been made.</p>
+      <p><b>Your note.</b> The note travels inside the link. Anyone you share the link with can read it, so treat it like a message you'd send. Short links keep the bouquet and note on our server so the link can open; we don't read them, sell them or use them for anything else.</p>
+      <p><b>Payments.</b> byl.mn handles the payment. We never see or store your card details.</p>
+      <p><b>No tracking.</b> No ads, no analytics cookies. Your browser keeps the bouquet you're building on your own device so it's still there when you come back.</p>
+      <p><b>Fair use.</b> Don't use the service to send anything abusive or unlawful. We may remove links that do.</p>
+    </section>
+  </main>
+  <footer class="site-foot">
+    <span class="mark">ascii florist</span>
+    <a href="help.html">how it works</a>
+    <a href="help.html#faq">FAQ</a>
+    <a href="help.html#terms">terms &amp; privacy</a>
+    <a data-ig target="_blank" rel="noopener">instagram ↗</a>
+  </footer>
+  <script src="js/config.js"></script>
+  <script src="js/footer.js"></script>
+  <script src="js/music.js"></script>
+  <script>Music.site(); // the shop's music carries on from page to page</script>
+</body>
+</html>

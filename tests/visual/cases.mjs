@@ -308,6 +308,33 @@ export const cases = [
     },
   },
   {
+    name: "help",
+    url: "help.html#faq",
+    waitMs: 800,
+    lit: false,
+    check: async (page) => {
+      const n = await page.$$eval("#faq details", (e) => e.length);
+      assert(n >= 6, "faq entries " + n);
+      await tap(page, "#faq details summary");
+      assert(await page.$eval("#faq details", (d) => d.open), "faq entry opens");
+      const ig = await page.$eval(".site-foot [data-ig]", (a) => a.href);
+      assert(/^https:\/\/instagram\.com\/\w/.test(ig), "footer instagram " + ig);
+      const w = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      assert(w <= 0, "no sideways scroll, overflow " + w);
+    },
+  },
+  {
+    name: "not-found",
+    url: "no/such/page",
+    waitMs: 500,
+    lit: false,
+    check: async (page) => {
+      assert((await page.$eval("h1", (h) => h.textContent)) === "This page has wilted", "404 heading");
+      const home = await page.$eval('a[href="index.html"]', (a) => a.href);
+      assert(new URL(home).pathname === "/index.html", "home link resolves to the site root: " + home);
+    },
+  },
+  {
     name: "gallery",
     url: "gallery.html",
     waitMs: 2500,

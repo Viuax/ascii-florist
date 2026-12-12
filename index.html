@@ -8,6 +8,10 @@
   <meta property="og:title" content="ascii florist">
   <meta property="og:description" content="Send flowers, written in letters.">
   <meta name="theme-color" content="#000000">
+  <link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://viuax.github.io/ascii-florist/og-bouquet.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="css/site.css">
   <style>
     html, body { height: 100%; overflow: hidden; touch-action: none; }
@@ -28,6 +32,7 @@
     .side .btn { padding: 0; }
     .replay { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); right: 14px; z-index: 2; }
     .replay .btn { color: var(--dim); text-shadow: 0 0 8px #000; }
+    .replay.help { right: auto; left: 14px; }
     .skip { position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); right: 14px; z-index: 3; color: var(--dim); text-shadow: 0 0 8px #000; }
     .skip[hidden] { display: none; }
     .side.fade.left { transform: translate(-16px, -50%); }
@@ -60,6 +65,7 @@
     <a class="btn" href="shop.html">start building →</a>
   </section>
   <div class="replay fade d4"><button class="btn" id="again" type="button">↻ replay intro</button></div>
+  <div class="replay help fade d4"><a class="btn" href="help.html">how it works</a></div>
   <button class="btn skip" id="skip" type="button">skip intro ›</button>
 
   <script src="js/ascii-engine.js"></script>

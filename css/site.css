@@ -72,3 +72,13 @@ a { color: inherit; }
   padding: max(10px, env(safe-area-inset-top)) 16px 0;
 }
 .topbar .mark { font: italic 18px var(--serif); text-decoration: none; }
+
+/* footer on inner pages */
+.site-foot {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 22px;
+  max-width: 1180px; margin: 0 auto; padding: 28px 16px max(28px, env(safe-area-inset-bottom));
+  border-top: 1px dashed var(--line); color: var(--dim); font-size: 12px;
+}
+.site-foot a { color: var(--dim); text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.site-foot a:hover, .site-foot a:focus-visible { color: var(--accent); outline: none; }
+.site-foot .mark { font: italic 15px var(--serif); color: var(--ink); }

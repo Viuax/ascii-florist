@@ -59,8 +59,9 @@ export async function startDev({ port = 8787, quiet = false, freeLinks } = {}) {
       if (rel.endsWith("/")) rel += "index.html";
       const file = path.join(ROOT, rel);
       if (!file.startsWith(ROOT) || rel.split("/").some((p) => p.startsWith(".") && p.length > 1) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-        res.writeHead(404, { "content-type": "text/plain" });
-        res.end("not found");
+        // like GitHub Pages: missing paths get the site's 404 page
+        res.writeHead(404, { "content-type": TYPES[".html"] });
+        res.end(fs.readFileSync(path.join(ROOT, "404.html")));
         return;
       }
       const type = TYPES[path.extname(file)] || "application/octet-stream", size = fs.statSync(file).size;
