@@ -66,6 +66,8 @@
       opacity: 0; transition: opacity 1.6s ease; pointer-events: none;
     }
     .reply.show { opacity: 1; pointer-events: auto; }
+    /* the big record fills the right: the link moves to its left */
+    @media (orientation: portrait) { body:has(.tune) .reply { left: 12px; transform: none; width: min(104px, calc(100vw - 236px)); } body:has(.tune) .reply .btn { display: inline; padding: 0; white-space: normal; text-align: left; line-height: 1.6; } }
     .reply .btn { color: var(--dim); font-size: 12px; text-shadow: 0 0 8px #000; }
     .notice { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 16px; }
     .notice > div { max-width: 26em; padding: 24px; text-align: center; }
