@@ -7,7 +7,7 @@
  *             kept while the visitor moves between pages, and it carries on
  *             from there on the next page
  *     youtube: { id, title, credit }: that song plays in YouTube's own player,
- *             in the middle of a big record that plays and pauses it; src is the fallback
+ *             with the record beside it as its play button; src is the fallback
  *   Music.site()   the shop's own music, beside the "ascii florist" title
  * A black vinyl with the cover as its centre label. The music starts as the
  * page opens: at once where the browser allows it, otherwise with the
@@ -52,25 +52,17 @@
 .music.small .disc { box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 2px 8px rgba(0,0,0,.7); }
 .music.small .hint { right: 0; bottom: auto; left: auto; top: calc(100% + 8px); font-style: normal; }
 .music-mark { display: inline-flex; align-items: center; }
-/* round YouTube's player: a big record that slides out of the corner, the whole
-   player in its middle; the rim is the button, with its sign left of the player */
-:root { --tune-gap: 16px; --tune-r: 170px; }
-.tune { position: fixed; z-index: 6; right: max(var(--tune-gap), env(safe-area-inset-right)); bottom: max(var(--tune-gap), env(safe-area-inset-bottom)); width: 200px; height: 200px; }
-.tune iframe { display: block; width: 100%; height: 100%; border: 0; }
-.music.tuned { width: calc(var(--tune-r) * 2); height: calc(var(--tune-r) * 2);
-  right: calc(max(var(--tune-gap), env(safe-area-inset-right)) + 100px - var(--tune-r)); bottom: calc(max(var(--tune-gap), env(safe-area-inset-bottom)) + 100px - var(--tune-r)); }
-.music.tuned:focus-visible { outline-offset: -5px; }
-.music.tuned .label { display: none; }
-.music.tuned .hint { opacity: 1; right: 50%; transform: translateX(50%); }
-.music.tuned::before, .music.tuned::after { content: ""; position: absolute; top: 50%; left: calc((var(--tune-r) - 100px) / 2); transform: translate(-50%, -50%); }
-.music.tuned::before { z-index: 1; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,.8); box-shadow: 0 0 0 1px rgba(255,244,220,.35); }
-.music.tuned::after { z-index: 2; width: 14px; height: 14px; background: #fff4dc; clip-path: polygon(14% 0, 100% 50%, 14% 100%); }
+/* beside YouTube's player: always says what it is and what a tap does */
+.music.tuned { right: calc(max(16px, env(safe-area-inset-right)) + 200px + 30px); bottom: calc(var(--tune-bottom) + 50px); }
+.music.tuned .hint { opacity: 1; right: 50%; transform: translateX(50%); width: 96px; white-space: normal; text-align: center; }
+.music.tuned::before { content: ""; position: absolute; z-index: 1; inset: 25%; border-radius: 50%; background: rgba(0,0,0,.72); }
+.music.tuned::after { content: ""; position: absolute; z-index: 2; inset: 37%; background: #fff4dc; clip-path: polygon(14% 0, 100% 50%, 14% 100%); }
 .music.tuned.on::after { clip-path: polygon(8% 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 92% 0, 92% 100%, 8% 100%); }
-@media (orientation: portrait) {
-  :root { --tune-gap: 8px; --tune-r: 146px; }
-  .music.tuned .hint { position: fixed; left: 12px; right: auto; bottom: 92px; transform: none; width: 90px; white-space: normal; text-align: left; }
-}
-@media (max-width: 600px) { .music:not(.small, .tuned) { width: 62px; height: 62px; } }
+.tune { position: fixed; z-index: 6; right: max(16px, env(safe-area-inset-right)); bottom: var(--tune-bottom); width: 200px; height: 200px; }
+.tune iframe { display: block; width: 100%; height: 100%; border: 0; }
+:root { --tune-bottom: max(16px, env(safe-area-inset-bottom)); }
+@media (orientation: portrait) { :root { --tune-bottom: calc(max(12px, env(safe-area-inset-bottom)) + 48px); } }
+@media (max-width: 600px) { .music:not(.small) { width: 62px; height: 62px; } }
 @media (prefers-reduced-motion: reduce) { .music .disc { animation: none; } }`;
 
   // A song we may only stream, in YouTube's own player, made to work like an

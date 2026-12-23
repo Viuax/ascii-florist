@@ -478,29 +478,25 @@ export const cases = [
       page.on("request", (r) => r.url().includes("youtube.com/iframe_api") ? r.respond({ contentType: "text/javascript", body: stub }) : r.continue());
       const label = () => page.$eval(".music", (b) => b.getAttribute("aria-label"));
       const yt = (fn, ...a) => page.evaluate((f, x) => window.__yt[f](...x), fn, a);
-      const press = () => page.click(".music", { offset: { x: 24, y: record.h / 2 } }); // its rim: the player fills the middle
       const open = async () => { await page.reload(); await page.waitForFunction(() => window.__yt && window.__yt.log.length); };
 
       await open();
       assert(await label() === "Pause music: Sunsetz", "plays as it opens: " + await label());
       const [player, record] = await page.evaluate(() => [".tune", ".music"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; }));
       assert(player.w >= 200 && player.h >= 200 && player.l >= 0 && player.r <= size.width && player.b <= size.height, "player whole and big enough " + JSON.stringify(player));
-      const mid = (r) => [(r.l + r.r) / 2, (r.t + r.b) / 2], [px, py] = mid(player), [rx, ry] = mid(record);
-      assert(Math.hypot(px - rx, py - ry) < 2 && record.w / 2 >= Math.hypot(player.w, player.h) / 2 && record.l >= 0, "player whole in the middle of the record " + JSON.stringify(record));
-      const seen = await page.evaluate(([l, t]) => [[2, 2], [100, 100], [198, 198]].every(([x, y]) => document.elementFromPoint(l + x, t + y).closest(".tune")), [player.l, player.t]);
-      assert(seen, "nothing lies over the player");
-      await press();
+      assert(record.r <= player.l && record.l >= 0, "record beside the player, not over it " + JSON.stringify(record));
+      await page.click(".music");
       assert(await label() === "Play music: Sunsetz", "record pauses");
-      await press();
+      await page.click(".music");
       assert(await label() === "Pause music: Sunsetz", "record plays again");
       // a hiccup mid-song tries again from the same spot, and never swaps the song
       await page.evaluate(() => (window.__yt.t = 42));
       await yt("error", 5);
       assert((await page.evaluate(() => window.__yt.log)).includes("load42"), "retries where it was");
-      await press(); // paused while it was loading again
+      await page.click(".music"); // paused while it was loading again
       await yt("state", 1);
       assert(await label() === "Play music: Sunsetz" && (await page.evaluate(() => window.__yt.log.at(-1))) === "pause", "a retry doesn't undo a pause");
-      await press();
+      await page.click(".music");
       await yt("error", 5);
       await yt("error", 5);
       assert(await label() === "Play music: Sunsetz", "keeps the song after a second error: " + await label());
