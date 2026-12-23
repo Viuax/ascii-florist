@@ -32,7 +32,6 @@
       padding: 24px 16px; background: rgba(0, 0, 0, 0); transition: background .5s ease;
     }
     .letter-layer.open { background: rgba(0, 0, 0, .6); }
-    @media (orientation: portrait) { body:has(.tune) .letter-layer { padding-bottom: 276px; } }
     .letter {
       width: min(92vw, 30em); max-height: calc(100vh - 48px); overflow-y: auto;
       padding: 26px 24px 14px; background: rgba(0, 0, 0, .82);
@@ -139,10 +138,8 @@
       // the sender's chosen background, painted behind the bouquet (unless it
       // brings its own painting, which forms along with it)
       if (item.bg && !bouquet.painting) Backdrops.attach(document.getElementById("backdrop"), () => item.bg)();
-      // its music, in the corner
+      // its music, on a record in the corner
       if (bouquet.music && window.Music) Music.mount(bouquet.music);
-      // a video player needs its own room under the bouquet on an upright screen
-      const underPlayer = bouquet.music && bouquet.music.youtube && innerWidth < innerHeight;
       window.__bouquetId = bouquet.id;
       const note = link.note;
 
@@ -175,7 +172,7 @@
         bouquet,
         speed: 0.9,
         fitWidth: !item.c && bouquet.width > bouquet.height && innerWidth < innerHeight ? 0.7 : 1,
-        reserveBottom: underPlayer ? 270 : 40,
+        reserveBottom: 40,
         decorate: note ? (P) => Flora.envelope(P, Object.assign({ color: note.env }, anchor)) : null,
         onDone: () => {
           const o = document.getElementById("occasion");

@@ -74,8 +74,7 @@ test("juliet_cascade_music", async () => {
   const fs = await import("node:fs");
   const m = globalThis.BOUQUETS["juliet-cascade"].music;
   for (const f of [m.src, m.cover]) assert.ok(fs.existsSync(new URL("../../" + f, import.meta.url)), f);
-  assert.ok(m.title && m.credit);
-  assert.match(m.youtube.id, /^[\w-]{11}$/, "its song on YouTube");
+  assert.ok(m.title);
 });
 test("catalog_fallback", () => {
   assert.equal(globalThis.Catalog.get("nope").id, "white-lilies");

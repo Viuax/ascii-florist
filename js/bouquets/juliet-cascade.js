@@ -649,9 +649,8 @@
     // made for one client: shown in the gallery as limited, and its link isn't sold
     limited: true,
     painting: "img/juliet-cascade-scene.jpg",
-    // "Sunsetz" from Cigarettes After Sex's own channel plays as it opens; the
-    // record is the fallback (js/music.js)
-    music: { youtube: { id: "5-rbSNzU_b8", title: "Sunsetz", credit: "Cigarettes After Sex" }, src: "audio/aylex-passionate.mp3", cover: "img/juliet-cascade-disc.jpg", title: "Passionate · Aylex", credit: "freetouse.com" },
+    // the owner's own sound, on the record in the corner (js/music.js)
+    music: { src: "audio/lily-song.mp3", cover: "img/lily-song-disc.jpg", title: "a song for you" },
     // and comes alive once formed (js/painting-motion.js); in the painting's own
     // coordinates: the glowing lights and blue swirls [x, y, radius, spin rad/s],
     // the skyline (sky above) and the shore (water below)

@@ -449,74 +449,30 @@ export const cases = [
     },
   },
   {
-    // the lily crescent's song, with a stand-in for YouTube's player that does what the test says
+    // the lily crescent's song, on the record in the bottom right corner
     name: "bloom-song",
     url: "bloom.html?b=juliet-cascade",
     lit: false,
-    waitMs: 0,
     check: async (page, size) => {
-      const stub = `(() => {
-        const S = { ENDED: 0, PLAYING: 1, PAUSED: 2 };
-        class Player {
-          constructor(el, o) {
-            window.__yt = this; this.o = o; this.log = []; this.t = 0;
-            const f = document.createElement("iframe"); el.replaceWith(f);
-            setTimeout(() => o.events.onReady({ target: this }), 50);
-          }
-          state(data) { this.o.events.onStateChange({ target: this, data }); }
-          error(data) { this.o.events.onError({ target: this, data }); }
-          playVideo() { this.log.push("play"); if (!window.__held) this.state(1); }
-          pauseVideo() { this.log.push("pause"); this.state(2); }
-          seekTo(t) { this.log.push("seek" + t); this.t = t; }
-          getCurrentTime() { return this.t; }
-          loadVideoById(id, t) { this.log.push("load" + t); }
-        }
-        window.YT = { Player, PlayerState: S };
-        onYouTubeIframeAPIReady();
-      })();`;
-      await page.setRequestInterception(true);
-      page.on("request", (r) => r.url().includes("youtube.com/iframe_api") ? r.respond({ contentType: "text/javascript", body: stub }) : r.continue());
+      const at = await page.$eval(".music", (b) => { const r = b.getBoundingClientRect(); return { r: r.right, b: r.bottom, w: r.width }; });
+      assert(size.width - at.r < 24 && size.height - at.b < 24 && at.w < 90, "a small record in the corner " + JSON.stringify(at));
+      assert(!(await page.$("iframe")), "no video player");
       const label = () => page.$eval(".music", (b) => b.getAttribute("aria-label"));
-      const yt = (fn, ...a) => page.evaluate((f, x) => window.__yt[f](...x), fn, a);
-      const open = async () => { await page.reload(); await page.waitForFunction(() => window.__yt && window.__yt.log.length); };
-
-      await open();
-      assert(await label() === "Pause music: Sunsetz", "plays as it opens: " + await label());
-      const [player, record] = await page.evaluate(() => [".tune", ".music"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; }));
-      assert(player.w >= 200 && player.h >= 200 && player.l >= 0 && player.r <= size.width && player.b <= size.height, "player whole and big enough " + JSON.stringify(player));
-      assert(record.r <= player.l && record.l >= 0, "record beside the player, not over it " + JSON.stringify(record));
+      const until = (word) => page.waitForFunction((w) => document.querySelector(".music").getAttribute("aria-label").startsWith(w), { timeout: 8000 }, word);
+      if ((await label()).startsWith("Play")) await page.click(".music"); // the browser held the sound back
+      await until("Pause");
+      const turn = () => page.evaluate(async () => {
+        const at = () => getComputedStyle(document.querySelector(".music .disc")).transform, a = at();
+        await new Promise((r) => setTimeout(r, 400));
+        return at() !== a;
+      });
+      assert(await turn(), "the record and its picture turn while the song plays");
       await page.click(".music");
-      assert(await label() === "Play music: Sunsetz", "record pauses");
+      await until("Play");
+      await page.evaluate(() => Promise.all(document.querySelector(".music .disc").getAnimations().map((a) => a.ready))); // the pause takes hold on the next frame
+      assert(!(await turn()), "and stop with it");
       await page.click(".music");
-      assert(await label() === "Pause music: Sunsetz", "record plays again");
-      // a hiccup mid-song tries again from the same spot, and never swaps the song
-      await page.evaluate(() => (window.__yt.t = 42));
-      await yt("error", 5);
-      assert((await page.evaluate(() => window.__yt.log)).includes("load42"), "retries where it was");
-      await page.click(".music"); // paused while it was loading again
-      await yt("state", 1);
-      assert(await label() === "Play music: Sunsetz" && (await page.evaluate(() => window.__yt.log.at(-1))) === "pause", "a retry doesn't undo a pause");
-      await page.click(".music");
-      await yt("error", 5);
-      await yt("error", 5);
-      assert(await label() === "Play music: Sunsetz", "keeps the song after a second error: " + await label());
-      await yt("state", 1);
-      await yt("state", 0);
-      assert((await page.evaluate(() => window.__yt.log.slice(-2).join())) === "seek0,play", "goes round again");
-
-      // sound held back by the browser: the first tap on the page starts it
-      await page.evaluateOnNewDocument(() => (window.__held = true));
-      await open();
-      assert(await label() === "Play music: Sunsetz", "waits while held back");
-      await page.evaluate(() => (window.__held = false));
-      await page.mouse.click(20, 20);
-      assert(await label() === "Pause music: Sunsetz", "first tap starts it");
-
-      // a song that never plays gives way to the bouquet's own record
-      await open();
-      await yt("error", 150);
-      await yt("error", 150);
-      assert(!(await page.$(".tune")) && (await page.$$(".music")).length === 1 && /Passionate/.test(await label()), "falls back to the record: " + await label());
+      await until("Pause");
     },
   },
   { name: "bloom-money-bouquet", url: "bloom.html?b=money-bouquet", waitMs: 11000 },
