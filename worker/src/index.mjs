@@ -66,7 +66,7 @@ function cardPage(env, code, link) {
   const note = link ? S.clampNote(S.decode(link.payload) || {}) : null;
   const title = !link ? "this link doesn't exist" : note.to ? "flowers for " + note.to : "someone sent you flowers";
   const dest = link ? new URL("bloom.html?k=" + code, site).toString() : site;
-  const img = new URL("og-bouquet.png", site).toString();
+  const img = new URL("og-envelope.png", site).toString();
   const head = link
     ? `<meta http-equiv="refresh" content="0; url=${esc(dest)}">`
     : "";

@@ -21,7 +21,7 @@ Links people send look like `https://ascii-florist-pay.<you>.workers.dev/x7k2pq`
 
 `FREE_LINKS = "1"` in `wrangler.toml` matches `freeLinks: true` in `js/config.js` (free testing mode). Turn both off when you start charging.
 
-`og-bouquet.png` (the preview card picture) is made by `node tests/visual/og.mjs`.
+`og-envelope.png` (the preview card picture of gift links) and `og-bouquet.png` (of the shop's pages) are made by `node tests/visual/og.mjs`.
 
 ## Payments
 

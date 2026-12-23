@@ -126,7 +126,7 @@ test("preview_page", async () => {
   assert.ok(p.body.includes('og:title" content="flowers for Ana'), p.body);
   assert.ok(p.body.includes('http-equiv="refresh"'));
   assert.ok(p.body.includes("https://site.test/f/bloom.html?k=" + data.code));
-  assert.ok(p.body.includes("https://site.test/f/og-bouquet.png"));
+  assert.ok(p.body.includes("https://site.test/f/og-envelope.png"));
   const anon = await call("POST", "/links", { payload: S.encode({ c: { f: { rose: 1 } } }) });
   assert.ok((await page(env, "/" + anon.data.code)).body.includes('content="someone sent you flowers'));
   const evil = await call("POST", "/links", { payload: S.encode({ c: { f: { rose: 1 } }, to: '<b>"x' }) });
