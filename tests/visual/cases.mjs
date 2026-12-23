@@ -457,6 +457,9 @@ export const cases = [
       const at = await page.$eval(".music", (b) => { const r = b.getBoundingClientRect(); return { r: r.right, b: r.bottom, w: r.width }; });
       assert(size.width - at.r < 24 && size.height - at.b < 24 && at.w < 90, "a small record in the corner " + JSON.stringify(at));
       assert(!(await page.$("iframe")), "no video player");
+      await page.waitForFunction(() => window.__engine && window.__engine.alive.live, { timeout: 25000 });
+      await new Promise((r) => setTimeout(r, 6000)); // the link comes 5s after the bouquet has grown
+      assert(!(await page.$("#reply")), "no send flowers link under it");
       const label = () => page.$eval(".music", (b) => b.getAttribute("aria-label"));
       const until = (word) => page.waitForFunction((w) => document.querySelector(".music").getAttribute("aria-label").startsWith(w), { timeout: 8000 }, word);
       if ((await label()).startsWith("Play")) await page.click(".music"); // the browser held the sound back

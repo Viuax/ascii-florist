@@ -649,6 +649,8 @@
     // made for one client: shown in the gallery as limited, and its link isn't sold
     limited: true,
     painting: "img/juliet-cascade-scene.jpg",
+    reply: false, // the flowers alone: no "send flowers back" link under them
+    whisper: "promise to keep it between us", // small and dim in the bottom left corner of a gift
     // the owner's own sound, on the record in the corner (js/music.js)
     music: { src: "audio/lily-song.mp3", cover: "img/lily-song-disc.jpg", title: "a song for you" },
     // and comes alive once formed (js/painting-motion.js); in the painting's own

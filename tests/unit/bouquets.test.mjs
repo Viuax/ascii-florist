@@ -75,6 +75,8 @@ test("juliet_cascade_music", async () => {
   const m = globalThis.BOUQUETS["juliet-cascade"].music;
   for (const f of [m.src, m.cover]) assert.ok(fs.existsSync(new URL("../../" + f, import.meta.url)), f);
   assert.ok(m.title);
+  assert.equal(BOUQUETS["juliet-cascade"].whisper, "promise to keep it between us");
+  assert.equal(BOUQUETS["juliet-cascade"].reply, false);
 });
 test("catalog_fallback", () => {
   assert.equal(globalThis.Catalog.get("nope").id, "white-lilies");
