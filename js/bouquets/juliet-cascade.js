@@ -1,12 +1,14 @@
 /*
- * Bouquet: Juliet & Orchid Cascade (from the owner's reference photo)
- * A bridal bouquet: apricot David Austin Juliet roses at its heart, blush
- * peonies, white phalaenopsis orchids cascading off to the left, lily of the
- * valley in the gaps and pale blue delphinium for height, bound in ivory silk
- * with long champagne satin ribbons. Every flower is painted here; nothing is
- * shared with the shop's flowers.
+ * Bouquet: Moonlit Lily Crescent
+ * Seven giant white lilies in the shape of a crescent moon, made for the
+ * starry painting behind them: the largest at the heart, smaller ones and
+ * closed buds toward the two tips. Silver grass curls through the hollow of the
+ * moon like one of the painting's swirls, set with small gold stars. Star
+ * jasmine trails from the tie, bound in gold silk.
  *
- * Reference coords (rx, ry) map to design space: X = rx - 170, Y = ry - 180.
+ * Each lily is modelled in 3D (six petals that flare and roll back) and lit
+ * from the upper left, so every one can face its own way.
+ * Its id stays "juliet-cascade", the bouquet it replaced, so sent links work.
  * Shown over the owner's painting with drifting white dots and two blue
  * morphos (see painting / motes / critters below, read by js/alive.js).
  */
@@ -14,7 +16,6 @@
   "use strict";
   const BOUQUETS = (window.BOUQUETS = window.BOUQUETS || {});
   const TAU = Math.PI * 2, D = Math.PI / 180;
-  const X = (rx) => rx - 170, Y = (ry) => ry - 180;
 
   // ------------------------------------------------------------ helpers --
   function rng(seed) {
@@ -118,531 +119,369 @@
       P.ctx.stroke();
     });
   }
-  // an arc of points round the centre
-  const arcPts = (a, hw, rr, n) => {
-    const out = [];
-    for (let k = 0; k <= n; k++) {
-      const u = (k / n) * 2 - 1;
-      const r = typeof rr === "function" ? rr(u) : rr;
-      out.push([Math.cos(a + u * hw) * r, Math.sin(a + u * hw) * r]);
-    }
-    return out;
-  };
   const openArc = (c, pts) => {
     c.beginPath();
     c.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
   };
 
-  // ---------------------------------------------------- Juliet rose ------
-  // David Austin 'Juliet': a deep cup of densely packed, incurved apricot
-  // petals inside a ring of broad, paler peach guard petals.
-  function julietTone(k) {
-    // k: 0 soft peach .. 1 deep apricot
-    return {
-      deep: mix([210, 114, 50], [194, 90, 28], k),
-      mid: mix([242, 162, 94], [238, 134, 56], k),
-      light: mix([250, 198, 144], [248, 176, 104], k),
-      lip: mix([255, 230, 198], [255, 214, 164], k),
-      guard: mix([252, 218, 182], [250, 198, 146], k),
+  // --------------------------------------------------------------- lily --
+  // Flower space: the axis is z (toward the viewer), one unit is a petal's
+  // length. A petal is a grid of points: u runs base to tip, v edge to edge.
+  const NU = 24, NV = 12;
+  const SUN = (() => {
+    const v = [-0.4, -0.52, 0.76], l = Math.hypot(...v);
+    return v.map((n) => n / l);
+  })();
+  // turn a flower-space point so the axis leans by f.tilt toward f.dir on screen
+  function turner(f) {
+    const ct = Math.cos(f.tilt), st = Math.sin(f.tilt), cd = Math.cos(f.dir), sd = Math.sin(f.dir);
+    return ([x, y, z]) => {
+      const a = x * cd + y * sd, b = -x * sd + y * cd; // a: along the lean
+      const a2 = a * ct + z * st, z2 = -a * st + z * ct;
+      const k = f.R / (1 - z2 * 0.16); // a little perspective
+      return [f.x + (a2 * cd - b * sd) * k, f.y + (a2 * sd + b * cd) * k, z2];
     };
   }
-  // a small crinkled petal: a fan from (ox, oy) facing dir, wavy at its edge
-  function fan(c, ox, oy, dir, s, w, p1, p2, amp) {
-    const edge = [];
-    for (let k = 0; k <= 14; k++) {
-      const ph = -w + (k / 14) * 2 * w;
-      const rho = s * (0.8 + 0.2 * Math.cos(ph)) * (1 + amp * Math.sin(ph * 5 + p1) + amp * 0.5 * Math.sin(ph * 11 + p2));
-      edge.push([ox + Math.cos(dir + ph) * rho, oy + Math.sin(dir + ph) * rho]);
+  function petal(f, turn, r, az, inner) {
+    const er = [Math.cos(az), Math.sin(az)], et = [-er[1], er[0]];
+    const W = (inner ? 0.35 : 0.225) * (0.94 + r() * 0.12), len = (inner ? 1 : 1.03) * (0.95 + r() * 0.1);
+    const curl = (inner ? 1.1 : 1.26) + r() * 0.24, ph = r() * TAU, ph2 = r() * TAU, twist = (r() - 0.5) * 0.22;
+    const geo = { az, inner, W, len, curl, ph, ph2, twist }; // js/live-bouquet.js bends the same petal
+    const pts = [];
+    let rho = 0.05, z = -0.42;
+    for (let i = 0; i <= NU; i++) {
+      const u = i / NU;
+      // the petal's angle from the axis: up the trumpet, out, then rolled back
+      const th = (0.2 + 1.5 * Math.pow(u, 0.8) * curl) * f.open;
+      if (i) {
+        rho += (Math.sin(th) * 1.22 * len) / NU;
+        z += (Math.cos(th) * 1.22 * len) / NU;
+      }
+      const w = W * Math.pow(Math.sin(Math.PI * Math.pow(0.05 + u * 0.95, 0.82)), 0.78) * (0.55 + 0.45 * f.open);
+      const row = [];
+      for (let j = 0; j <= NV; j++) {
+        const v = (j / NV) * 2 - 1, av = Math.abs(v);
+        const ruffle = (inner ? 0.075 : 0.035) * av * av * Math.sin(u * 13 + ph + v * 1.2) * Math.sin(Math.PI * u) + (inner ? 0.03 : 0.012) * av ** 4 * Math.sin(u * 31 + ph2 + v * 3) * Math.sin(Math.PI * u);
+        const lift = 0.3 * w * v * v * (1 - 1.7 * u) + ruffle - 0.018 * Math.exp(-v * v * 30) * Math.sin(Math.PI * u) + twist * v * w * u;
+        const edge = 1 + (inner ? 0.05 : 0.02) * Math.sin(u * 17 + (v > 0 ? ph : ph2)) * av;
+        const pr = rho - Math.cos(th) * lift, pz = z + Math.sin(th) * lift, pt = v * w * edge;
+        row.push(turn([er[0] * pr + et[0] * pt, er[1] * pr + et[1] * pt, pz]));
+      }
+      pts.push(row);
     }
-    const nx = -Math.sin(dir), ny = Math.cos(dir), bw = s * 0.18;
-    blob(c, edge.concat([[ox - nx * bw, oy - ny * bw], [ox + nx * bw, oy + ny * bw]]));
-    return edge;
-  }
-  function juliet(P, f) {
-    const r = rng(f.seed), c = P.ctx, T = julietTone(f.tone), t = f.t;
-    c.save();
-    c.translate(f.x, f.y);
-    c.rotate(f.rot);
-    c.scale(f.R, f.R * f.sq);
-    // guard petals: a few broad, smooth, rounded petals, pale at the rolled rim
-    const ng = f.bud ? 4 : 5 + Math.floor(r() * 2), a0 = r() * TAU;
-    for (let i = 0; i < ng; i++) {
-      const a = a0 + (i * TAU) / ng + (r() - 0.5) * 0.35, hw = (TAU / ng) * (0.72 + r() * 0.14), len = (f.bud ? 0.84 : 0.98) + r() * 0.08, ph = r() * TAU;
-      const rim = (u) => len * (1 - 0.15 * u * u) * (1 + 0.025 * Math.sin(u * 5 + ph));
-      const pts = arcPts(a, hw, rim, 14);
-      pts.push([Math.cos(a + hw * 0.5) * 0.36, Math.sin(a + hw * 0.5) * 0.36], [Math.cos(a - hw * 0.5) * 0.36, Math.sin(a - hw * 0.5) * 0.36]);
-      blob(c, pts);
-      P.fill(radial(0, 0, 0.3, len, [[0, T.mid], [0.45, mix(T.light, T.guard, 0.4)], [0.86, T.guard], [1, T.lip]]), t);
-      line(P, 0.034, k3(T.deep, 0.66), 0.45);
-      P.detail(() => {
-        // the rolled rim catches the light; a soft hollow runs down the middle
-        openArc(c, arcPts(a, hw * 0.88, (u) => rim(u) * 0.975, 12));
-        c.lineWidth = 0.03;
-        c.strokeStyle = css([255, 246, 232], 0.7);
-        c.stroke();
-        const g = c.createRadialGradient(Math.cos(a) * len * 0.66, Math.sin(a) * len * 0.66, 0, Math.cos(a) * len * 0.66, Math.sin(a) * len * 0.66, len * 0.3);
-        g.addColorStop(0, css(T.mid, 0.42));
-        g.addColorStop(1, css(T.mid, 0));
-        c.globalCompositeOperation = "source-atop";
-        c.fillStyle = g;
-        c.fill();
-      });
-    }
-    // the cup: its wall, smooth petals all round, lit at the lip, shadowed going in
-    const nw = f.bud ? 5 : 7, w0 = r() * TAU, lipR = f.bud ? 0.7 : 0.8;
-    for (let j = 0; j < nw; j++) {
-      const a = w0 + (j * TAU) / nw + (r() - 0.5) * 0.3, hw = (TAU / nw) * (0.62 + r() * 0.12), ph = r() * TAU;
-      const lip = (u) => lipR * (1 + 0.05 * (1 - u * u) + 0.02 * Math.sin(u * 6 + ph));
-      blob(c, arcPts(a, hw, lip, 12).concat(arcPts(a, hw * 0.7, 0.3, 6).reverse()));
-      P.fill(radial(0, 0, 0.3, lipR * 1.05, [[0, k3(T.deep, 0.8)], [0.45, T.deep], [0.75, T.mid], [0.93, T.light], [1, T.lip]]), t + 0.02);
-      line(P, 0.03, k3(T.deep, 0.66), 0.45);
-      P.detail(() => {
-        openArc(c, arcPts(a, hw * 0.9, (u) => lip(u) * 0.985, 10));
-        c.lineWidth = 0.024;
-        c.strokeStyle = css([255, 242, 222], 0.85);
-        c.stroke();
-      });
-    }
-    // the heart: ring inside ring of incurved, crinkled petals, warmer and
-    // deeper toward the middle, each lit along its rolled lip
-    const well = lipR * 0.74;
-    c.beginPath();
-    c.ellipse(0, 0, well, well, 0, 0, TAU);
-    P.fill(radial(0, 0.04, 0, well, [[0, k3(T.deep, 0.86)], [0.6, T.deep], [1, mix(T.deep, T.mid, 0.5)]]), t + 0.03);
-    const rings = f.bud ? 4 : 6;
-    for (let i = 0; i < rings; i++) {
-      const q = i / (rings - 1), rad = well * (1 - q * 0.82);
-      const n = Math.max(3, Math.round(4 + (1 - q) * 7 + r() * 2)), off = r() * TAU;
-      for (let j = 0; j < n; j++) {
-        const a = off + (j * TAU) / n + (r() - 0.5) * 0.5, hw = (TAU / n) * (0.55 + r() * 0.3);
-        const ro = rad * (0.9 + r() * 0.18), ri = ro * (0.42 + r() * 0.12), bulge = 0.06 + r() * 0.08, p1 = r() * TAU, p2 = r() * TAU;
-        const lip = (u) => ro * (1 + bulge * (1 - u * u) + 0.022 * Math.sin(u * 6 + p1) + 0.008 * Math.sin(u * 13 + p2));
-        blob(c, arcPts(a, hw, lip, 12).concat(arcPts(a, hw * 0.7, ri, 6).reverse()));
-        const dk = mix(T.deep, k3(T.deep, 0.88), q), md = mix(T.mid, T.deep, 0.15 + q * 0.4), lt = mix(mix(T.lip, T.light, 0.4), T.mid, q * 0.55);
-        P.fill(radial(0, 0, ri, ro * (1 + bulge), [[0, dk], [0.5, md], [0.86, lt], [1, mix(lt, [255, 246, 230], 0.6)]]), t + 0.04);
-        P.detail(() => {
-          openArc(c, arcPts(a, hw * 0.92, (u) => lip(u) * 0.99, 10));
-          c.lineWidth = 0.03;
-          c.strokeStyle = css([255, 240, 214], 0.9);
-          c.stroke();
-          openArc(c, arcPts(a, hw * 0.8, (u) => lip(u) * 0.84, 10));
-          c.lineWidth = 0.045;
-          c.strokeStyle = css(k3(T.deep, 0.66), 0.45);
-          c.stroke();
-        });
+    // the way every cell of the grid faces, smoothed over its neighbours
+    const raw = [];
+    for (let i = 0; i < NU; i++) {
+      for (let j = 0; j < NV; j++) {
+        const a = pts[i][j], b = pts[i + 1][j], c = pts[i + 1][j + 1], d = pts[i][j + 1];
+        const p = [(c[0] - a[0]) / f.R, (c[1] - a[1]) / f.R, c[2] - a[2]], q = [(d[0] - b[0]) / f.R, (d[1] - b[1]) / f.R, d[2] - b[2]];
+        const n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(...n) || 1;
+        raw.push([n[0] / l, n[1] / l, n[2] / l, l]);
       }
     }
-    // a few petals folded across the middle, as in a quartered rose
-    for (let k = 0, m = f.bud ? 2 : 5; k < m; k++) {
-      const ang = r() * TAU, rr = well * 0.35 * r(), dir = ang + Math.PI / 2 + (r() - 0.5);
-      const s0 = well * (0.24 + r() * 0.12), ox = Math.cos(ang) * rr, oy = Math.sin(ang) * rr;
-      const edge = fan(c, ox, oy, dir, s0, 0.9 + r() * 0.3, r() * TAU, r() * TAU, 0.1);
-      P.fill(linear(ox, oy, ox + Math.cos(dir) * s0, oy + Math.sin(dir) * s0, [[0, k3(T.deep, 0.92)], [0.55, T.mid], [1, T.light]]), t + 0.05);
-      P.detail(() => {
-        openArc(c, edge.slice(2, -2));
-        c.lineWidth = 0.014;
-        c.strokeStyle = css([255, 238, 210], 0.85);
-        c.stroke();
-      });
-    }
-    // the near wall of the cup, curving up across the front (its pale outside)
-    if (f.cup > 0) {
-      const top = 0.74 - 0.26 * f.cup;
-      for (const j of [0, 2, 1]) {
-        const a = Math.PI / 2 + (j - 1) * 0.8 + (r() - 0.5) * 0.15, hw = 0.62 + r() * 0.1, ph = r() * TAU;
-        const lipF = (u) => top + 0.1 * u * u + 0.015 * Math.sin(u * 7 + ph);
-        blob(c, arcPts(a, hw, lipF, 12).concat(arcPts(a, hw * 1.04, 0.92, 8).reverse()));
-        P.fill(linear(0, top * 0.8, 0, 0.95, [[0, T.lip], [0.22, T.guard], [0.7, mix(T.guard, T.light, 0.5)], [1, mix(T.light, T.mid, 0.4)]]), t + 0.05);
-        line(P, 0.03, k3(T.deep, 0.66), 0.42);
-        P.detail(() => {
-          openArc(c, arcPts(a, hw * 0.92, (u) => lipF(u) + 0.012, 10));
-          c.lineWidth = 0.026;
-          c.strokeStyle = css([255, 248, 236], 0.9);
-          c.stroke();
-        });
-      }
-    }
-    // light from the upper left, shade lower right
-    light(P, -0.45, -0.5, 1.1, [255, 244, 228], 0.18);
-    light(P, 0.55, 0.65, 1.0, k3(T.deep, 0.55), 0.22);
-    c.restore();
-  }
-
-  // ---------------------------------------------------------- peony ------
-  // A full blush peony: a bowl of broad guard petals holding a dome of
-  // large, softly ruffled petals that deepen a little toward the heart.
-  function peonyTone(k) {
-    // k: 0 nearly white blush .. 1 deeper rose blush
-    return {
-      deep: mix([216, 164, 170], [200, 124, 142], k),
-      mid: mix([238, 208, 208], [234, 176, 186], k),
-      light: mix([248, 232, 228], [246, 210, 212], k),
-      lip: mix([255, 248, 244], [255, 236, 236], k),
-    };
-  }
-  function peony(P, f) {
-    const r = rng(f.seed), c = P.ctx, T = peonyTone(f.tone), t = f.t;
-    c.save();
-    c.translate(f.x, f.y);
-    c.rotate(f.rot);
-    c.scale(f.R, f.R * f.sq);
-    const ng = 6 + Math.floor(r() * 2), a0 = r() * TAU;
-    for (let i = 0; i < ng; i++) {
-      const a = a0 + (i * TAU) / ng + (r() - 0.5) * 0.35, hw = (TAU / ng) * (0.74 + r() * 0.14), len = 0.96 + r() * 0.08, p1 = r() * TAU, p2 = r() * TAU;
-      const rim = (u) => len * (1 - 0.16 * u * u) * (1 + 0.04 * Math.sin(u * 7 + p1) + 0.02 * Math.sin(u * 15 + p2));
-      const pts = arcPts(a, hw, rim, 18);
-      pts.push([Math.cos(a + hw * 0.45) * 0.36, Math.sin(a + hw * 0.45) * 0.36], [Math.cos(a - hw * 0.45) * 0.36, Math.sin(a - hw * 0.45) * 0.36]);
-      blob(c, pts);
-      P.fill(radial(0, 0, 0.28, len, [[0, T.deep], [0.42, T.mid], [0.84, T.light], [1, T.lip]]), t);
-      line(P, 0.03, k3(T.deep, 0.74), 0.4);
-      P.detail(() => {
-        openArc(c, arcPts(a, hw * 0.9, (u) => rim(u) * 0.975, 14));
-        c.lineWidth = 0.022;
-        c.strokeStyle = css([255, 250, 248], 0.75);
-        c.stroke();
-        c.lineWidth = 0.006;
-        c.strokeStyle = css(T.deep, 0.15);
-        c.beginPath();
-        for (let v = -2; v <= 2; v++) {
-          const b = a + v * hw * 0.3;
-          c.moveTo(Math.cos(b) * 0.42, Math.sin(b) * 0.42);
-          c.lineTo(Math.cos(b) * 0.86 * len, Math.sin(b) * 0.86 * len);
+    const cells = [];
+    let depth = 0, facing = 0;
+    for (let i = 0; i < NU; i++) {
+      for (let j = 0; j < NV; j++) {
+        const a = pts[i][j], b = pts[i + 1][j], c = pts[i + 1][j + 1], d = pts[i][j + 1];
+        const own = raw[i * NV + j], front = own[2] > 0, n = [0, 0, 0];
+        for (let di = -2; di <= 2; di++) {
+          for (let dj = -2; dj <= 2; dj++) {
+            const m = raw[clamp(i + di, 0, NU - 1) * NV + clamp(j + dj, 0, NV - 1)];
+            for (let k = 0; k < 3; k++) n[k] += m[k];
+          }
         }
-        c.stroke();
-      });
+        const l = (Math.hypot(...n) || 1) * (front ? 1 : -1);
+        const zz = (a[2] + b[2] + c[2] + d[2]) / 4, u = (i + 0.5) / NU, v = ((j + 0.5) / NV) * 2 - 1;
+        depth += zz;
+        facing += own[2] * own[3];
+        cells.push({ q: front ? [a, b, c, d] : [d, c, b, a], z: zz, col: petalColour(n.map((k) => k / l), u, v, front, inner) });
+      }
     }
-    // a soft pink shadow for the dome to sit in
-    c.beginPath();
-    c.ellipse(0, 0, 0.74, 0.74, 0, 0, TAU);
-    P.fill(radial(0, 0.05, 0, 0.76, [[0, T.deep], [0.8, mix(T.deep, T.mid, 0.5)], [1, T.mid]]), t);
-    // the dome: big ruffled petals, the outer ones first, facing out; the
-    // ones at the heart smaller, cupped and turned every which way
-    const N = f.small ? 22 : 34, list = [];
-    for (let k = 0; k < N; k++) {
-      const rr = 0.64 * Math.pow(r(), 0.7), ang = r() * TAU;
-      list.push({ rr, ang, s: 0.2 + 0.2 * (rr / 0.64) + r() * 0.07, dir: rr < 0.16 ? r() * TAU : ang + (r() - 0.5) * 0.7, p1: r() * TAU, p2: r() * TAU, w: 1.1 + r() * 0.35, v: r() });
+    cells.sort((m, n) => m.z - n.z);
+    const edges = [pts.map((row) => row[0]), pts.map((row) => row[NV])];
+    const rib = pts.slice(2, NU - 1).map((row) => row[NV / 2]);
+    const veins = [2, 4, 8, 10].map((j) => pts.slice(3, NU - 2).map((row) => row[j]));
+    const dots = [];
+    if (inner) {
+      for (let k = 0; k < 16; k++) {
+        const i = 4 + Math.floor(r() * 8), j = 3 + Math.floor(r() * 5);
+        dots.push(pts[i][j].slice(0, 2));
+      }
     }
-    list.sort((a, b) => b.rr - a.rr + (a.ang % 1 - b.ang % 1) * 0.02);
-    for (const p of list) {
-      const ox = Math.cos(p.ang) * p.rr - Math.cos(p.dir) * p.s * 0.42, oy = Math.sin(p.ang) * p.rr - Math.sin(p.dir) * p.s * 0.42;
-      const edge = fan(c, ox, oy, p.dir, p.s, p.w, p.p1, p.p2, 0.08);
-      const inner = 1 - p.rr / 0.64;
-      const dk = mix(T.mid, T.deep, 0.35 + inner * 0.55), lt = mix(T.lip, T.light, inner * 0.5 + p.v * 0.3);
-      const tx = ox + Math.cos(p.dir) * p.s, ty = oy + Math.sin(p.dir) * p.s;
-      P.fill(linear(ox, oy, tx, ty, [[0, dk], [0.45, mix(dk, lt, 0.55)], [0.82, lt], [1, mix(lt, [255, 252, 250], 0.6)]]), t + 0.03 * inner);
-      line(P, 0.02, k3(T.deep, 0.78), 0.32);
-      P.detail(() => {
-        openArc(c, edge.slice(1, -1));
-        c.lineWidth = 0.016;
-        c.strokeStyle = css([255, 252, 250], 0.85);
-        c.stroke();
-        openArc(c, edge.slice(3, -3).map(([x, y]) => [ox + (x - ox) * 0.82, oy + (y - oy) * 0.82]));
-        c.lineWidth = 0.04;
-        c.strokeStyle = css(k3(T.deep, 0.8), 0.38);
-        c.stroke();
-      });
-    }
-    light(P, -0.4, -0.5, 1.1, [255, 252, 250], 0.2);
-    light(P, 0.5, 0.6, 1.0, k3(T.deep, 0.75), 0.2);
-    c.restore();
+    return { geo, cells, edges, rib, veins, dots, inside: facing > 0, depth: depth / cells.length + (inner ? 0.12 : 0) };
   }
-
-  // ---------------------------------------------- phalaenopsis orchid ----
-  const OR = { hi: [255, 255, 255], body: [246, 246, 250], shade: [214, 216, 230], deep: [188, 190, 208], cream: [250, 244, 226] };
-  function sepalPath(c, len, w) {
-    c.beginPath();
-    c.moveTo(0, 0);
-    c.bezierCurveTo(w, -0.1 * len, w * 1.05, -0.78 * len, 0.02, -len);
-    c.bezierCurveTo(-w * 1.02, -0.8 * len, -w, -0.1 * len, 0, 0);
-    c.closePath();
+  // moonlit white: blue in the shade, warm in the light, green in the throat
+  const WHITE = { shade: [150, 162, 194], mid: [216, 222, 234], light: [238, 241, 245], hi: [255, 254, 248] };
+  function petalColour(n, u, v, front, inner) {
+    const d = clamp(n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2], 0, 1);
+    const k = clamp((d - 0.06) / 0.94, 0, 1) * (front ? 1 : 0.86);
+    let c = k < 0.45 ? mix(WHITE.shade, WHITE.mid, k / 0.45) : k < 0.8 ? mix(WHITE.mid, WHITE.light, (k - 0.45) / 0.35) : mix(WHITE.light, WHITE.hi, (k - 0.8) / 0.2);
+    // deep in the trumpet: darker, then a glow of green
+    if (front) {
+      const throat = clamp(1 - u / 0.34, 0, 1);
+      c = mix(c, [112, 146, 62], throat * 0.85);
+      c = k3(c, 1 - 0.3 * throat * throat);
+      c = mix(c, [186, 206, 128], Math.exp(-v * v * 40) * clamp(1 - u / 0.75, 0, 1) * 0.55);
+    } else c = mix(c, [168, 190, 130], Math.exp(-v * v * 14) * (inner ? 0.3 : 0.45) * (1 - u * 0.6));
+    return c;
   }
-  function orchid(P, f) {
-    const r = rng(f.seed), c = P.ctx, t = f.t;
-    c.save();
-    c.translate(f.x, f.y);
-    c.rotate(f.rot);
-    c.scale(f.R * f.sx, f.R);
-    // three sepals: one up, two down and out
-    const sw = 0.29 + r() * 0.04;
-    for (const [ang, len] of [[0, 0.9], [152 + r() * 8, 0.78], [-152 - r() * 8, 0.78]]) {
-      c.save();
-      c.rotate(ang * D);
-      sepalPath(c, len, sw);
-      P.fill(linear(0, 0, 0, -len, [[0, [196, 198, 216]], [0.35, [228, 229, 240]], [0.8, [246, 246, 250]], [1, [232, 232, 242]]]), t);
-      line(P, 0.034, [146, 148, 176], 0.75);
-      P.detail(() => {
-        c.lineWidth = 0.006;
-        c.strokeStyle = css(OR.deep, 0.22);
-        c.beginPath();
-        c.moveTo(0, -0.08);
-        c.lineTo(0, -len * 0.9);
-        c.stroke();
-      });
-      c.restore();
+  // everything a lily needs, worked out once
+  function lilyParts(f, seed) {
+    const r = rng(seed), turn = turner(f), petals = [];
+    for (let i = 0; i < 6; i++) petals.push(petal(f, turn, r, f.spin + (i * TAU) / 6 + (r() - 0.5) * 0.12, i % 2 === 1));
+    petals.sort((a, b) => a.depth - b.depth);
+    // six stamens and the pistil, arching out of the throat
+    const stamens = [], bases = [];
+    const reach = 0.35 + 0.65 * f.open;
+    for (let i = 0; i < 6; i++) {
+      const az = f.spin + ((i + 0.5) * TAU) / 6 + (r() - 0.5) * 0.25, out = (0.34 + r() * 0.08) * reach, up = 0.42 + r() * 0.1;
+      const at = (u) => turn([Math.cos(az) * (0.04 + out * Math.pow(u, 1.5)), Math.sin(az) * (0.04 + out * Math.pow(u, 1.5)), -0.36 + (up + 0.36) * u]);
+      const path = [];
+      for (let k = 0; k <= 8; k++) path.push(at(k / 8));
+      const e = path[8], t = az + Math.PI / 2 + (r() - 0.5) * 0.9;
+      const tip = [Math.cos(az) * (0.04 + out), Math.sin(az) * (0.04 + out), up];
+      const h = turn([tip[0] + Math.cos(t) * 0.1, tip[1] + Math.sin(t) * 0.1, tip[2] + 0.03]);
+      bases.push({ az, out, up, t });
+      stamens.push({ path, x: e[0], y: e[1], a: Math.atan2(h[1] - e[1], h[0] - e[0]), L: Math.max(0.055 * f.R, Math.hypot(h[0] - e[0], h[1] - e[1])), z: e[2] });
     }
-    // two broad, round petals spreading to the sides
-    const lift = 8 + r() * 8;
-    for (const s of [-1, 1]) {
-      c.save();
-      c.scale(s, 1);
-      c.rotate(-lift * D);
-      c.beginPath();
-      c.moveTo(0.04, 0.04);
-      c.bezierCurveTo(0.12, -0.38, 0.56, -0.78, 0.94, -0.52);
-      c.bezierCurveTo(1.2, -0.32, 1.16, 0.24, 0.88, 0.44);
-      c.bezierCurveTo(0.6, 0.62, 0.2, 0.4, 0.04, 0.04);
+    stamens.sort((a, b) => a.z - b.z);
+    const pa = f.spin + r() * TAU, pistil = [];
+    for (let k = 0; k <= 8; k++) {
+      const u = k / 8;
+      pistil.push(turn([Math.cos(pa) * 0.13 * u * u, Math.sin(pa) * 0.13 * u * u, -0.36 + 0.96 * u]));
+    }
+    return { petals, stamens, pistil, stem3: { stamens: bases, pa } };
+  }
+  function quads(c, cells) {
+    c.beginPath();
+    for (const { q } of cells) {
+      c.moveTo(q[0][0], q[0][1]);
+      for (let i = 1; i < 4; i++) c.lineTo(q[i][0], q[i][1]);
       c.closePath();
-      P.fill(radial(0.05, 0, 0.05, 1.12, [[0, OR.cream], [0.2, [232, 232, 242]], [0.5, OR.hi], [0.86, OR.hi], [1, [224, 226, 238]]], 0.0, 0.0), t + 0.02);
-      line(P, 0.034, [146, 148, 176], 0.75);
-      P.detail(() => {
-        // fine veins fanning out
-        c.lineWidth = 0.005;
-        c.strokeStyle = css(OR.deep, 0.2);
-        c.beginPath();
-        for (let v = -3; v <= 3; v++) {
-          c.moveTo(0.1, 0.02);
-          c.quadraticCurveTo(0.5, -0.1 + v * 0.1, 0.86, -0.06 + v * 0.13);
-        }
-        c.stroke();
-      });
-      c.restore();
-    }
-    // a soft shadow where the petals meet
-    light(P, 0, 0.12, 0.36, OR.deep, 0.45);
-    // the lip: two curled side lobes, a pointed mid-lobe with two whiskers
-    for (const s of [-1, 1]) {
-      c.beginPath();
-      c.ellipse(s * 0.13, 0.03, 0.075, 0.14, s * 0.55, 0, TAU);
-      P.fill(linear(s * 0.08, 0.14, s * 0.18, -0.08, [[0, [250, 228, 160]], [0.6, [252, 244, 220]], [1, OR.hi]]), t + 0.04);
-      P.detail(() => {
-        c.lineWidth = 0.008;
-        c.strokeStyle = css([214, 96, 96], 0.55);
-        c.beginPath();
-        for (let k = 0; k < 3; k++) {
-          c.moveTo(s * (0.09 + k * 0.025), 0.1);
-          c.lineTo(s * (0.13 + k * 0.03), -0.04);
-        }
-        c.stroke();
-      });
-    }
-    c.beginPath();
-    c.moveTo(-0.06, 0.07);
-    c.bezierCurveTo(-0.17, 0.15, -0.13, 0.31, -0.02, 0.4);
-    c.lineTo(0.02, 0.4);
-    c.bezierCurveTo(0.13, 0.31, 0.17, 0.15, 0.06, 0.07);
-    c.closePath();
-    P.fill(linear(0, 0.07, 0, 0.4, [[0, [248, 220, 120]], [0.35, [252, 242, 214]], [1, OR.hi]]), t + 0.05);
-    line(P, 0.03, [160, 150, 150], 0.7);
-    P.detail(() => {
-      c.lineWidth = 0.012;
-      c.strokeStyle = css([240, 220, 150], 0.9);
-      c.beginPath();
-      c.moveTo(-0.01, 0.39);
-      c.quadraticCurveTo(-0.08, 0.44, -0.1, 0.38);
-      c.moveTo(0.01, 0.39);
-      c.quadraticCurveTo(0.08, 0.44, 0.1, 0.38);
-      c.stroke();
-    });
-    // the yellow callus, freckled red
-    c.beginPath();
-    c.ellipse(0, 0.1, 0.065, 0.05, 0, 0, TAU);
-    P.fill(radial(0, 0.1, 0, 0.07, [[0, [255, 222, 90]], [1, [238, 180, 50]]]), t + 0.06);
-    P.detail(() => {
-      c.fillStyle = css([200, 70, 70], 0.7);
-      for (const [dx, dy] of [[-0.03, 0.08], [0.025, 0.09], [0, 0.12], [-0.015, 0.13], [0.035, 0.12]]) {
-        c.beginPath();
-        c.arc(dx, dy, 0.009, 0, TAU);
-        c.fill();
-      }
-    });
-    // the column, a small white hood over the lip
-    c.beginPath();
-    c.ellipse(0, -0.03, 0.055, 0.085, 0, 0, TAU);
-    P.fill(radial(-0.01, -0.05, 0, 0.09, [[0, OR.hi], [1, OR.shade]]), t + 0.06);
-    // a warm glow at the heart
-    light(P, 0, 0.05, 0.3, [255, 236, 170], 0.35);
-    c.restore();
-  }
-  // the spray's arching stem with closed buds at its tip
-  function orchidStem(P, f) {
-    const c = P.ctx;
-    curve(c, f.pts);
-    P.stroke(css([92, 104, 60]), f.t, f.w);
-    for (const b of f.buds) {
-      c.save();
-      c.translate(b.x, b.y);
-      c.rotate(b.a);
-      c.beginPath();
-      c.ellipse(0, 0, b.s * 0.55, b.s, 0, 0, TAU);
-      P.fill(radial(0, -b.s * 0.3, 0, b.s * 1.1, [[0, [244, 246, 232]], [0.6, [214, 224, 190]], [1, [142, 164, 96]]]), f.t + 0.1);
-      c.restore();
     }
   }
-
-  // ----------------------------------------------------- lily of the valley -
-  // a bell hanging from (x, y): a white dome with a flared, scalloped mouth
-  function bell(P, x, y, s, a, t, bud) {
+  function drawPetal(P, f, p, t) {
     const c = P.ctx;
-    c.save();
-    c.translate(x, y);
-    c.rotate(a);
-    c.scale(s, s);
-    if (bud) {
-      c.beginPath();
-      c.ellipse(0, 0.45, 0.38, 0.45, 0, 0, TAU);
-      P.fill(radial(-0.12, 0.3, 0, 0.55, [[0, [238, 244, 226]], [1, [168, 196, 130]]]), t);
-      c.restore();
-      return;
-    }
-    c.beginPath();
-    c.moveTo(-0.14, 0);
-    c.bezierCurveTo(-0.58, 0.04, -0.62, 0.56, -0.54, 0.78);
-    const pts = 6;
-    for (let k = 0; k < pts; k++) {
-      const x0 = -0.54 + (k / pts) * 1.08, x1 = -0.54 + ((k + 1) / pts) * 1.08;
-      c.quadraticCurveTo(x0 + (x1 - x0) * 0.5 - (k < pts / 2 ? 0.06 : -0.06), 1.02, x1, 0.82);
-    }
-    c.bezierCurveTo(0.62, 0.56, 0.58, 0.04, 0.14, 0);
-    c.closePath();
-    P.fill(radial(-0.18, 0.3, 0.02, 0.85, [[0, [255, 255, 252]], [0.55, [244, 246, 238]], [1, [190, 200, 184]]]), t);
+    // a soft shadow on whatever lies behind this petal
     P.detail(() => {
-      c.beginPath();
-      c.ellipse(0, 0.86, 0.4, 0.07, 0, 0, TAU);
-      c.fillStyle = css([170, 182, 160], 0.6);
+      const s = c.getTransform().a;
+      c.globalCompositeOperation = "source-atop";
+      c.shadowColor = "rgba(8,16,48,0.62)";
+      c.shadowBlur = f.R * 0.11 * s;
+      c.shadowOffsetX = f.R * 0.025 * s;
+      c.shadowOffsetY = f.R * 0.045 * s;
+      quads(c, p.cells);
+      c.fillStyle = "#8090b0";
       c.fill();
     });
-    c.restore();
+    quads(c, p.cells);
+    P.fill("rgb(200,208,222)", t);
+    P.detail(() => {
+      c.lineWidth = 0.9;
+      for (const cell of p.cells) {
+        const q = cell.q;
+        c.beginPath();
+        c.moveTo(q[0][0], q[0][1]);
+        for (let i = 1; i < 4; i++) c.lineTo(q[i][0], q[i][1]);
+        c.closePath();
+        c.fillStyle = c.strokeStyle = css(cell.col);
+        c.fill();
+        c.stroke();
+      }
+      // fine veins running to the tip
+      c.lineWidth = f.R * 0.009;
+      c.strokeStyle = "rgba(120,138,182,0.34)";
+      for (const v of p.veins) {
+        openArc(c, v);
+        c.stroke();
+      }
+      if (p.inside) {
+        c.lineWidth = f.R * 0.012;
+        c.strokeStyle = "rgba(96,122,120,0.42)";
+        openArc(c, p.rib);
+        c.stroke();
+        c.fillStyle = "rgba(150,170,120,0.6)";
+        for (const [x, y] of p.dots) {
+          c.beginPath();
+          c.arc(x, y, f.R * 0.009, 0, TAU);
+          c.fill();
+        }
+      }
+      // the thin edge catches the light
+      c.lineWidth = f.R * 0.011;
+      c.strokeStyle = "rgba(255,255,255,0.75)";
+      for (const e of p.edges) {
+        openArc(c, e);
+        c.stroke();
+      }
+    });
   }
-  function lilyOfValley(P, f) {
-    const c = P.ctx, r = rng(f.seed);
-    const path = spline(f.pts, 40);
-    curve(c, f.pts);
-    P.stroke(css([104, 146, 72]), f.t - 0.05, f.w);
-    const n = f.n;
-    for (let i = 0; i < n; i++) {
-      const u = f.from + (i / (n - 1)) * (0.98 - f.from);
-      const p = path[Math.round(u * 40)];
-      const side = i % 2 ? 1 : -1;
-      const s = f.s * (1 - 0.5 * ((i / (n - 1)) ** 1.3)) * (0.9 + r() * 0.2);
-      // a short stalk out to the side and over, the bell hangs below
-      const nx = -p.ty * side, ny = p.tx * side;
-      const ox = p.x + nx * s * 1.1 + (r() - 0.5) * s * 0.3, oy = p.y + Math.max(ny, 0.2) * s * 1.1 + s * 0.2;
-      c.beginPath();
-      c.moveTo(p.x, p.y);
-      c.quadraticCurveTo(p.x + nx * s * 0.9, p.y + ny * s * 0.9 - s * 0.4, ox, oy);
-      P.stroke(css([120, 160, 86]), f.t, Math.max(0.8, s * 0.12));
-      bell(P, ox, oy, s, (r() - 0.5) * 0.4 + nx * 0.25, f.t + 0.05, i >= n - 2);
+  function lily(P, f) {
+    const c = P.ctx, R = f.R, t = f.t;
+    for (const p of f.petals) if (p.inside) drawPetal(P, f, p, t);
+    for (const s of f.stamens) {
+      openArc(c, s.path);
+      P.stroke("rgb(196,214,150)", t + 0.05, R * 0.026);
     }
-  }
-
-  // -------------------------------------------------------- delphinium ---
-  // a pale powder-blue floret: five broad sepals round a pale 'bee'
-  function delphFloret(P, x, y, s, rot, sx, t, k) {
-    const c = P.ctx;
-    const base = mix([164, 190, 226], [182, 202, 232], k), edge = mix([214, 226, 244], [226, 234, 248], k);
-    c.save();
-    c.translate(x, y);
-    c.rotate(rot);
-    c.scale(s * sx, s);
-    for (let i = 0; i < 5; i++) {
-      c.save();
-      c.rotate((i * TAU) / 5);
+    openArc(c, f.pistil);
+    P.stroke("rgb(206,222,160)", t + 0.05, R * 0.04);
+    const e = f.pistil[8];
+    for (let i = 0; i < 3; i++) {
       c.beginPath();
-      c.moveTo(0, 0);
-      c.bezierCurveTo(0.42, -0.2, 0.46, -0.82, 0.02, -1);
-      c.bezierCurveTo(-0.44, -0.82, -0.4, -0.2, 0, 0);
-      c.closePath();
-      P.fill(linear(0, 0, 0, -1, [[0, k3(base, 0.82)], [0.4, base], [1, edge]]), t);
-      line(P, 0.06, k3(base, 0.55), 0.7);
+      c.arc(e[0] + Math.cos((i * TAU) / 3 + f.spin) * R * 0.026, e[1] + Math.sin((i * TAU) / 3 + f.spin) * R * 0.026, R * 0.03, 0, TAU);
+      P.fill("rgb(150,172,92)", t + 0.06);
+    }
+    // anthers, heavy with amber pollen
+    for (const s of f.stamens) {
+      c.save();
+      c.translate(s.x, s.y);
+      c.rotate(s.a);
+      c.beginPath();
+      c.ellipse(0, 0, s.L, R * 0.034, 0, 0, TAU);
+      P.fill(linear(0, -R * 0.034, 0, R * 0.034, [[0, [255, 186, 74]], [0.45, [222, 118, 28]], [1, [112, 44, 12]]]), t + 0.06);
       c.restore();
     }
-    c.beginPath();
-    c.ellipse(0, 0, 0.26, 0.24, 0, 0, TAU);
-    P.fill(radial(0, -0.05, 0, 0.27, [[0, [244, 246, 250]], [1, [200, 210, 228]]]), t + 0.02);
-    P.detail(() => {
-      c.beginPath();
-      c.arc(0, 0.04, 0.07, 0, TAU);
-      c.fillStyle = css([70, 82, 118], 0.75);
-      c.fill();
-    });
-    c.restore();
-  }
-  function delphinium(P, f) {
-    const c = P.ctx, r = rng(f.seed);
-    const path = spline(f.pts, 40);
-    curve(c, f.pts);
-    P.stroke(css([86, 120, 70]), f.t - 0.05, f.w);
-    const n = f.n;
-    for (let i = 0; i < n; i++) {
-      const q = i / (n - 1), u = f.from + q * (1 - f.from);
-      const p = path[Math.round(u * 40)];
-      const side = i % 2 ? 1 : -1, s = f.s * (1 - 0.55 * q) * (0.88 + r() * 0.24);
-      const nx = -p.ty * side, ny = p.tx * side;
-      const fx = p.x + nx * s * 0.9, fy = p.y + ny * s * 0.9;
-      c.beginPath();
-      c.moveTo(p.x, p.y);
-      c.lineTo(fx, fy);
-      P.stroke(css([96, 130, 80]), f.t, Math.max(0.8, s * 0.1));
-      if (q > 0.86) {
-        // buds at the tip
-        c.beginPath();
-        c.ellipse(fx, fy, s * 0.3, s * 0.42, Math.atan2(p.ty, p.tx) + Math.PI / 2, 0, TAU);
-        P.fill(radial(fx, fy - s * 0.1, 0, s * 0.5, [[0, [200, 216, 236]], [1, [128, 156, 170]]]), f.t + 0.05);
-      } else delphFloret(P, fx, fy, s, r() * TAU, 0.72 + r() * 0.28, f.t + 0.05, r());
-    }
+    // petals seen from outside stand in front of the stamens
+    for (const p of f.petals) if (!p.inside) drawPetal(P, f, p, t + 0.02);
   }
 
-  // ------------------------------------------------------------ foliage --
-  function leaf(P, f) {
-    const c = P.ctx;
+  // a closed bud on its stalk: long, ribbed, green at the base
+  function bud(P, f) {
+    const c = P.ctx, L = f.L, W = L * 0.17;
     c.save();
     c.translate(f.x, f.y);
     c.rotate(f.a);
     c.beginPath();
     c.moveTo(0, 0);
-    c.bezierCurveTo(f.L * 0.3, -f.W, f.L * 0.75, -f.W * 0.8, f.L, 0);
-    c.bezierCurveTo(f.L * 0.75, f.W * 0.8, f.L * 0.3, f.W, 0, 0);
+    c.bezierCurveTo(L * 0.1, -W * 0.9, L * 0.5, -W * 1.35, L * 0.8, -W * 0.85);
+    c.quadraticCurveTo(L * 0.96, -W * 0.5, L, 0);
+    c.quadraticCurveTo(L * 0.96, W * 0.5, L * 0.8, W * 0.85);
+    c.bezierCurveTo(L * 0.5, W * 1.35, L * 0.1, W * 0.9, 0, 0);
     c.closePath();
-    P.fill(linear(0, -f.W, 0, f.W, [[0, [64, 104, 58]], [0.5, [44, 78, 44]], [1, [28, 52, 30]]]), f.t);
+    P.fill(linear(0, 0, L, 0, [[0, [104, 140, 70]], [0.35, [176, 200, 138]], [0.75, [232, 238, 216]], [1, [206, 220, 170]]]), f.t);
     P.detail(() => {
-      c.lineWidth = 1;
-      c.strokeStyle = css([96, 134, 80], 0.6);
+      c.clip();
+      // light one long side, shade the other, whichever way the bud points
+      const up = Math.sin(f.a - 0.9) < 0 && Math.cos(f.a) < 0 ? 1 : -1;
+      c.fillStyle = linear(0, W * 1.2 * up, 0, -W * 1.2 * up, [[0, [255, 255, 250], 0.6], [0.45, [255, 255, 250], 0], [0.55, [40, 62, 96], 0], [1, [40, 62, 96], 0.7]])(c);
+      c.fillRect(0, -W * 2, L, W * 4);
+      c.lineWidth = L * 0.016;
+      c.strokeStyle = "rgba(82,112,72,0.75)";
+      for (const k of [-0.5, 0.42]) {
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.quadraticCurveTo(L * 0.5, W * 1.7 * k, L * 0.98, 0);
+        c.stroke();
+      }
+    });
+    c.restore();
+  }
+
+  // ------------------------------------------------------------ foliage --
+  // a long lily leaf, folded along its middle and arching to one side
+  function leaf(P, f) {
+    const c = P.ctx, L = f.L, W = f.W, b = f.bend * L;
+    const T = f.silver ? [[158, 184, 186], [104, 138, 146], [56, 84, 98]] : [[112, 160, 96], [58, 108, 66], [24, 58, 44]];
+    c.save();
+    c.translate(f.x, f.y);
+    c.rotate(f.a);
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.bezierCurveTo(L * 0.25, -W, L * 0.65, -W + b * 0.6, L, b);
+    c.bezierCurveTo(L * 0.62, W + b * 0.6, L * 0.25, W, 0, 0);
+    c.closePath();
+    P.fill(linear(0, 0, L, 0, [[0, T[2]], [0.4, T[1]], [1, mix(T[1], T[0], 0.5)]]), f.t);
+    P.detail(() => {
       c.beginPath();
-      c.moveTo(f.L * 0.05, 0);
-      c.lineTo(f.L * 0.92, 0);
+      c.moveTo(0, 0);
+      c.bezierCurveTo(L * 0.25, -W, L * 0.65, -W + b * 0.6, L, b);
+      c.quadraticCurveTo(L * 0.5, b * 0.25, 0, 0);
+      c.fillStyle = css(T[0], 0.62);
+      c.fill();
+      c.lineWidth = Math.max(1, W * 0.09);
+      c.strokeStyle = css(mix(T[0], [240, 250, 220], 0.4), 0.8);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(L * 0.5, b * 0.25, L, b);
       c.stroke();
     });
     c.restore();
   }
-  function stems(P, f) {
-    const c = P.ctx;
-    for (const s of f.list) {
+  function stem(P, f) {
+    curve(P.ctx, f.pts);
+    P.stroke("rgb(66,108,62)", f.t, f.w);
+    line(P, f.w * 0.3, [150, 184, 116], 0.7);
+  }
+  // silver grass, thin and tapering, with gold stars along it
+  function grass(P, f) {
+    const c = P.ctx, path = spline(f.pts, 160);
+    for (let i = 1; i < path.length; i++) {
+      const u = path[i].u;
       c.beginPath();
-      c.moveTo(s[0], s[1]);
-      c.quadraticCurveTo(s[2], s[3], s[4], s[5]);
-      P.stroke(linear(s[0], s[1], s[4], s[5], [[0, [58, 92, 50]], [1, [40, 66, 38]]]), f.t, s[6]);
+      c.moveTo(path[i - 1].x, path[i - 1].y);
+      c.lineTo(path[i].x, path[i].y);
+      P.stroke(css(mix([112, 150, 140], [226, 238, 226], u)), f.t + 0.2 * u, f.w * (1 - 0.6 * u));
+    }
+    for (const s of f.stars) {
+      const p = path[Math.round(s.u * (path.length - 1))];
+      star(P, p.x, p.y, s.s, s.a, f.t + 0.22, true);
+    }
+  }
+  // a small five-petalled star: white jasmine, or gold
+  function star(P, x, y, s, a, t, gold) {
+    const c = P.ctx;
+    c.save();
+    c.translate(x, y);
+    c.rotate(a);
+    for (let i = 0; i < 5; i++) {
+      c.rotate(TAU / 5);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.bezierCurveTo(s * 0.42, -s * 0.3, s * 0.3, -s * 0.8, 0, -s);
+      c.bezierCurveTo(-s * 0.3, -s * 0.8, -s * 0.42, -s * 0.3, 0, 0);
+      P.fill(linear(0, 0, 0, -s, gold ? [[0, [226, 150, 40]], [1, [255, 226, 120]]] : [[0, [176, 194, 190]], [0.5, [240, 244, 246]], [1, [255, 255, 255]]]), t);
+    }
+    c.beginPath();
+    c.arc(0, 0, s * 0.2, 0, TAU);
+    P.fill(gold ? "rgb(255,246,200)" : "rgb(244,206,96)", t + 0.02);
+    c.restore();
+  }
+  // a trail of star jasmine: vine, small leaves, blossoms getting smaller
+  function jasmine(P, f) {
+    const c = P.ctx, r = rng(f.seed), path = spline(f.pts, 60);
+    openArc(c, path.map((p) => [p.x, p.y]));
+    P.stroke("rgb(84,124,72)", f.t, 2.6);
+    for (let i = 0; i < f.n; i++) {
+      const u = 0.06 + (0.94 * i) / (f.n - 1), p = path[Math.min(path.length - 1, Math.round(u * (path.length - 1)))], side = i % 2 ? 1 : -1;
+      const s = f.s * (1 - 0.5 * u), nx = -p.ty * side, ny = p.tx * side;
+      leaf(P, { x: p.x, y: p.y, a: Math.atan2(ny + p.ty * 0.8, nx + p.tx * 0.8), L: s * 2, W: s * 0.55, bend: 0.1 * side, t: f.t + 0.02 });
+      star(P, p.x - nx * s * 0.75, p.y - ny * s * 0.75, s, r() * TAU, f.t + 0.05, false);
     }
   }
 
-  // ------------------------------------------------------ silk + ribbons -
-  const SILK = { base: [200, 192, 176], hi: [232, 226, 212], lo: [104, 96, 84], back: [172, 164, 148] };
-  // where the silk wraps the stems, under the flowers
-  function silkWrap(P, f) {
+  // --------------------------------------------------------------- gold --
+  // the silk wound round the stems
+  function wrap(P, f) {
     const c = P.ctx;
-    c.beginPath();
-    c.moveTo(X(630), Y(784));
-    c.bezierCurveTo(X(680), Y(774), X(752), Y(778), X(792), Y(792));
-    c.lineTo(X(788), Y(824));
-    c.bezierCurveTo(X(748), Y(814), X(682), Y(818), X(634), Y(828));
-    c.closePath();
-    P.fill(linear(X(626), 0, X(796), 0, [[0, SILK.back], [0.3, SILK.hi], [0.55, SILK.base], [0.8, SILK.hi], [1, SILK.lo]]), f.t);
+    for (let i = 0; i < 4; i++) {
+      const y = f.y + i * 17, w = f.w * (1 - i * 0.045);
+      c.beginPath();
+      c.moveTo(f.x - w, y - 4);
+      c.quadraticCurveTo(f.x, y + 9, f.x + w, y - 10);
+      c.lineTo(f.x + w, y + 11);
+      c.quadraticCurveTo(f.x, y + 30, f.x - w, y + 16);
+      c.closePath();
+      P.fill(linear(f.x - w, 0, f.x + w, 0, [[0, GOLD.lo], [0.28, GOLD.hi], [0.55, GOLD.base], [0.78, GOLD.back], [1, GOLD.lo]]), f.t);
+      line(P, 1.4, [96, 58, 18], 0.7);
+    }
   }
   // A satin ribbon along a curve, twisting as it falls: it narrows as it
   // turns edge-on and its sheen follows the twist.
-  const CHAMP = { base: [224, 206, 178], hi: [252, 244, 228], lo: [168, 148, 120], back: [208, 190, 162] };
+  const GOLD = { base: [222, 172, 74], hi: [255, 236, 170], lo: [128, 84, 30], back: [186, 134, 52] };
   function ribbon(P, f) {
-    const c = P.ctx, N = f.n || 60, path = spline(f.pts, N), CH = f.silk ? SILK : CHAMP;
+    const c = P.ctx, N = f.n || 60, path = spline(f.pts, N), CH = GOLD;
     let prev = null;
     for (const p of path) {
       const th = f.ph + f.turns * TAU * p.u + 0.35 * Math.sin(p.u * 7 + f.ph);
@@ -682,172 +521,137 @@
   }
 
   // ------------------------------------------------------------- layout --
-  // [kind, rx, ry, R, rot(deg), squash, cup, tone, t]
-  const ROSES = {
-    r1: [325, 382, 58, -28, 0.8, 0.55, 0.25, 0.5],
-    r2: [442, 330, 62, -8, 0.86, 0.35, 0.45, 0.48],
-    r7: [508, 455, 42, 12, 0.85, 0.3, 0.55, 0.5],
-    r4: [582, 405, 70, 4, 0.92, 0.25, 0.6, 0.52],
-    r3: [425, 442, 72, -10, 0.9, 0.3, 0.35, 0.54],
-    rb: [345, 487, 40, -40, 0.82, 0.7, 0.3, 0.52], // a Juliet just opening
-    r5: [576, 576, 76, 6, 0.94, 0.2, 0.9, 0.58],
-    r6: [500, 662, 62, 18, 0.82, 0.5, 0.55, 0.6],
-  };
-  // [rx, ry, R, rot, squash, tone, t]
-  const PEONIES = {
-    p1: [756, 296, 92, 4, 0.74, 0.1, 0.52],
-    p2: [880, 322, 58, 20, 0.86, 0.2, 0.5],
-    p7: [688, 394, 50, -4, 0.88, 0.4, 0.5],
-    p3: [808, 432, 74, -6, 0.9, 0.3, 0.55],
-    p4: [895, 560, 86, 8, 0.92, 0.25, 0.58],
-    p6: [754, 616, 60, -10, 0.9, 0.75, 0.6],
-    p5: [688, 694, 98, 2, 0.88, 0.6, 0.62],
-  };
-  // orchid florets down the cascade: [rx, ry, R, rot(deg), turn, spray]
-  const ORCHIDS = [
-    [440, 576, 74, 4, 0.95, 0], [355, 586, 56, -14, 0.8, 0], [288, 668, 56, -10, 0.88, 0], [398, 676, 74, 6, 1, 1],
-    [242, 784, 54, 8, 0.86, 0], [344, 758, 74, -4, 0.96, 1], [272, 892, 58, 12, 0.9, 0], [456, 838, 70, 2, 0.9, 1],
-    [452, 934, 80, -6, 1, 1], [368, 972, 60, 10, 0.88, 1], [452, 1046, 70, 4, 0.96, 1], [372, 1068, 56, -8, 0.86, 1],
-    [466, 1126, 60, 10, 0.92, 1],
+  // the moon, back to front: [x, y, R, tilt, leans toward, spin, open, t]
+  const LILIES = [
+    [520, 140, 172, 60, -58, 10, 0.88, 0.66],
+    [752, 706, 186, 56, 4, 40, 0.92, 0.62],
+    [338, 262, 222, 42, -132, 25, 0.96, 0.58],
+    [196, 716, 196, 58, 158, 0, 0.94, 0.56],
+    [232, 470, 244, 34, 192, 50, 1, 0.52],
+    [634, 734, 230, 36, 40, 15, 1, 0.48],
+    [408, 618, 296, 16, 120, 34, 1.03, 0.42],
+  ];
+  // [x, y, angle, length, stalk from]: buds at the moon's tips and along its outer edge
+  const BUDS = [
+    [672, 118, -22, 112, 540, 170], [628, 82, -54, 92, 540, 170], [690, 176, 8, 86, 540, 170],
+    [812, 590, -58, 100, 750, 700],
+    [120, 232, -138, 108, 300, 330], [92, 330, -160, 80, 240, 420],
+  ];
+  const TIE = { x: 470, y: 900 };
+  // long leaves round the outside of the moon: [x, y, angle, length, silver]
+  const LEAVES = [
+    [470, 170, -112, 160, 0], [420, 170, -132, 170, 1], [630, 180, 30, 130, 1], [280, 200, -118, 180, 1],
+    [180, 270, -158, 150, 0], [150, 380, 176, 140, 1], [130, 560, 178, 120, 0], [120, 600, 160, 110, 1],
+    [170, 820, 146, 170, 1], [250, 840, 126, 180, 0], [350, 850, 116, 150, 1], [680, 880, 52, 170, 0], [590, 890, 74, 140, 1],
+    [770, 820, 38, 140, 1], [780, 600, -80, 130, 1], [690, 640, -70, 150, 0],
+    [470, 400, -56, 140, 0], [560, 500, -48, 130, 1], [470, 330, -30, 120, 1],
   ];
 
   function build(rngB) {
     const R = (a, b) => a + rngB() * (b - a);
     const seed = () => Math.floor(rngB() * 1e9);
     const items = [];
-    const rose = (k) => {
-      const [rx, ry, rr, rot, sq, cup, tone, t] = ROSES[k];
-      items.push({ kind: "juliet", x: X(rx), y: Y(ry), R: rr * 1.12, rot: rot * D, sq, cup, tone, t, bud: k === "rb", seed: seed() });
-    };
-    const peo = (k) => {
-      const [rx, ry, rr, rot, sq, tone, t] = PEONIES[k];
-      items.push({ kind: "peony", x: X(rx), y: Y(ry), R: rr * 1.08, rot: rot * D, sq, tone, t, small: rr < 65, seed: seed() });
-    };
-    const P = (pts) => pts.map(([x, y]) => [X(x), Y(y)]);
-
-    // greenery and stems, mostly hidden
-    items.push({ kind: "stems", t: 0.08, list: [
-      [X(740), Y(770), X(752), Y(830), X(764), Y(884), 8], [X(770), Y(770), X(786), Y(830), X(804), Y(876), 8],
-      [X(790), Y(770), X(808), Y(820), X(830), Y(862), 7], [X(712), Y(770), X(716), Y(840), X(722), Y(892), 8],
-    ] });
-    for (const [rx, ry, a, L, W] of [[520, 500, 140, 70, 18], [784, 572, 20, 72, 18], [858, 452, -30, 60, 14], [640, 640, 110, 60, 16], [372, 520, 170, 62, 15], [620, 470, -100, 56, 14], [952, 640, 60, 60, 14]]) {
-      items.push({ kind: "leaf", x: X(rx), y: Y(ry), a: a * D, L, W, t: 0.12 });
-    }
-    // delphinium behind, rising above and reaching out at the sides
-    items.push({ kind: "delph", pts: P([[524, 400], [500, 330], [470, 262], [436, 200]]), w: 3, n: 11, from: 0.3, s: 22, t: 0.32, seed: seed() });
-    items.push({ kind: "delph", pts: P([[560, 390], [540, 340], [520, 288]]), w: 2.5, n: 6, from: 0.35, s: 18, t: 0.32, seed: seed() });
-    items.push({ kind: "delph", pts: P([[850, 452], [910, 420], [970, 384], [1036, 346]]), w: 3, n: 11, from: 0.25, s: 21, t: 0.34, seed: seed() });
-    items.push({ kind: "delph", pts: P([[346, 522], [300, 510], [252, 506], [202, 524]]), w: 2.5, n: 9, from: 0.22, s: 20, t: 0.34, seed: seed() });
-    // lily of the valley peeking out on the right
-    items.push({ kind: "lotv", pts: P([[840, 520], [880, 474], [944, 452]]), w: 2, n: 9, from: 0.2, s: 11, t: 0.36, seed: seed() });
-
-    // the flowers, back to front
-    peo("p1");
-    peo("p2");
-    peo("p7");
-    rose("r2");
-    rose("r1");
-    rose("r7");
-    rose("r4");
-    rose("r3");
-    rose("rb");
-    peo("p3");
-    // a cloud of lily of the valley between the roses and peonies
-    for (const [pts, n, s] of [
-      [[[700, 600], [668, 520], [640, 440]], 12, 13],
-      [[[720, 600], [736, 520], [760, 432]], 12, 13],
-      [[[740, 596], [776, 540], [806, 480]], 10, 12],
-      [[[690, 604], [650, 560], [618, 500]], 10, 12],
-      [[[712, 606], [700, 540], [706, 470]], 10, 12],
-    ]) items.push({ kind: "lotv", pts: P(pts), w: 1.6, n: n + 3, from: 0.15, s: s + 1.5, t: 0.38, seed: seed() });
-    peo("p4");
-    rose("r5");
-    peo("p6");
-    rose("r6");
-    peo("p5");
-
-    // the silk, the stems' tie and the ribbons
-    const rib = (pts, w, turns, ph, n, t, taper, silk, point, sway) => items.push({ kind: "ribbon", pts: P(pts), w, turns, ph, n, t, taper, silk, point, sway });
-    // the silk hangs in three soft folds, each ending in a point
-    rib([[604, 800], [584, 900], [566, 1000], [574, 1076]], 58, 0.4, 0.25, 70, 0.1, false, true, true);
-    rib([[680, 800], [686, 910], [676, 1010], [664, 1092]], 50, 0.18, -0.3, 70, 0.1, false, true, true);
-    rib([[642, 800], [630, 910], [614, 1010], [618, 1090]], 66, 0.45, -0.75, 80, 0.1, false, true, true);
-    items.push({ kind: "silkWrap", t: 0.1 });
-    rib([[640, 818], [700, 808], [760, 812], [802, 826]], 20, 0.1, 0.2, 30, 0.14);
-    rib([[694, 822], [652, 858], [660, 904], [700, 880], [712, 832]], 24, 0.5, 1.4, 40, 0.16);
-    // the long tails swing in the breeze from the tie
-    rib([[760, 828], [800, 900], [826, 1040], [818, 1130], [796, 1150], [776, 1100], [778, 1040]], 26, 1.4, 2.2, 90, 0.2, false, false, false, true);
-    rib([[700, 830], [710, 960], [700, 1100], [712, 1240], [722, 1360]], 34, 1.6, 0.4, 110, 0.2, true, false, false, true);
-    rib([[676, 836], [652, 960], [642, 1110], [634, 1240], [640, 1302], [660, 1318]], 24, 1.3, 3.4, 100, 0.22, true, false, false, true);
-    rib([[762, 840], [772, 1000], [782, 1180], [770, 1340]], 18, 1.1, 1.0, 90, 0.22, true, false, false, true);
-
-    // lily of the valley spilling down over the silk
-    for (const [pts, n, s] of [
-      [[[612, 664], [580, 740], [560, 820], [550, 904]], 16, 12],
-      [[[640, 700], [612, 780], [598, 860]], 12, 11],
-      [[[586, 680], [540, 712], [508, 780]], 11, 11],
-    ]) items.push({ kind: "lotv", pts: P(pts), w: 1.6, n: n + 3, from: 0.12, s: s + 1.5, t: 0.4, seed: seed() });
-
-    // the orchids: two arching sprays cascading to the left and down
-    items.push({ kind: "orchidStem", t: 0.24, w: 4, pts: P([[520, 540], [420, 560], [320, 610], [250, 720], [250, 860], [268, 940]]), buds: [{ x: X(268), y: Y(952), a: 0.2, s: 9 }, { x: X(276), y: Y(974), a: 0.1, s: 7 }] });
-    items.push({ kind: "orchidStem", t: 0.24, w: 4, pts: P([[520, 600], [440, 660], [380, 760], [420, 900], [440, 1040], [470, 1150], [480, 1186]]), buds: [{ x: X(478), y: Y(1176), a: -0.1, s: 10 }, { x: X(486), y: Y(1200), a: 0.1, s: 8 }, { x: X(488), y: Y(1218), a: 0.2, s: 6 }] });
-    ORCHIDS.forEach(([rx, ry, rr, rot, sx], i) => {
-      items.push({ kind: "orchid", x: X(rx), y: Y(ry), R: rr * 1.12, rot: (rot + R(-4, 4)) * D, sx, t: 0.42 + (i / ORCHIDS.length) * 0.25, seed: seed() });
+    // the swirl in the hollow of the moon
+    const eye = [712, 352], lanes = [[186, 0.98], [162, 0.8], [136, 1.24], [110, 1.02], [82, 1.42]]; // [size, turns]
+    lanes.forEach(([size, turns], k) => {
+      const pts = [[470, 760], [560, 640]];
+      for (let i = 0; i <= 26; i++) {
+        // the blades leave the flowers as one sheaf, then each closes in on its own curl
+        const go = (i / 26) * turns, a = 1.95 - go * TAU, lane = size * Math.pow(0.42, go);
+        const rr = lane + (196 - lane) * Math.exp(-go * 7), x = Math.cos(a) * rr * 1.08, y = Math.sin(a) * rr * 0.92;
+        pts.push([eye[0] + x * 0.95 - y * 0.2 + k * 3, eye[1] + x * -0.2 + y * 0.98]);
+      }
+      const stars = [{ u: 1, s: 12 - k, a: R(0, TAU) }]; // one at the very tip
+      for (let i = 0; i < 3; i++) stars.push({ u: 0.34 + i * 0.2 + R(-0.07, 0.07), s: R(8, 15) * (1 - i * 0.1), a: R(0, TAU) });
+      items.push({ kind: "grass", pts, w: 6.5 - k * 0.6, t: 0.24, stars });
     });
+    // the two branches that carry the moon
+    items.push({ kind: "stem", w: 9, t: 0.14, pts: [[466, 900], [420, 740], [300, 560], [240, 420], [320, 270], [440, 190], [530, 160]] });
+    items.push({ kind: "stem", w: 8, t: 0.14, pts: [[474, 900], [540, 800], [650, 760], [760, 700]] });
+    for (const [x, y, a, L, silver] of LEAVES) {
+      items.push({ kind: "leaf", x, y, a: a * D, L: L * R(0.95, 1.12), W: L * 0.12, bend: R(-0.22, 0.22), silver: !!silver, t: 0.2 });
+    }
+    // the stems, gathered at the tie and fanning out below it
+    for (let i = 0; i < 9; i++) {
+      const k = i / 8 - 0.5;
+      items.push({ kind: "stem", w: 9, t: 0.08, pts: [[TIE.x + k * 170, TIE.y - 130], [TIE.x + k * 62, TIE.y], [TIE.x + k * 58, TIE.y + 60], [TIE.x - k * 130 + 14, TIE.y + 212 + R(-14, 14)]] });
+    }
+    for (const [x, y, a, L, sx, sy] of BUDS) {
+      items.push({ kind: "stem", w: 5, t: 0.26, pts: [[sx, sy], [x - Math.cos(a * D) * 45, y - Math.sin(a * D) * 45], [x + Math.cos(a * D) * 6, y + Math.sin(a * D) * 6]] });
+      items.push({ kind: "bud", x, y, a: a * D, L, t: 0.36 });
+    }
+    const rib = (pts, w, turns, ph, n, t, taper, sway) => items.push({ kind: "ribbon", pts, w, turns, ph, n, t, taper, sway });
+    // the long tails ripple down from the tie, like starlight on the water
+    rib([[450, 940], [404, 1010], [420, 1100], [366, 1190]], 40, 1.2, 0.4, 100, 0.16, true, 3);
+    rib([[490, 940], [552, 1010], [546, 1096], [612, 1182]], 38, 1.3, 2.2, 100, 0.16, true, 3);
+    rib([[470, 940], [484, 1030], [462, 1115], [492, 1196]], 30, 1.5, 3.6, 100, 0.18, true, 3);
+    items.push({ kind: "wrap", x: TIE.x, y: TIE.y, w: 50, t: 0.1 });
+    // two loops and a knot
+    rib([[470, 934], [386, 882], [314, 922], [352, 984], [470, 942]], 38, 0.5, 0.5, 70, 0.14, false, 4);
+    rib([[470, 934], [560, 886], [634, 932], [586, 986], [470, 942]], 38, 0.5, 2.6, 70, 0.14, false, 4);
+    rib([[454, 920], [474, 936], [484, 960]], 42, 0.05, 0.2, 16, 0.15);
+    items.push({ kind: "jasmine", seed: seed(), n: 12, s: 19, t: 0.3, pts: [[446, 892], [330, 850], [252, 900], [246, 1000], [206, 1100]] });
+    items.push({ kind: "jasmine", seed: seed(), n: 9, s: 18, t: 0.3, pts: [[494, 892], [640, 880], [740, 920], [748, 1000], [790, 1080]] });
+    for (const [x, y, size, tilt, dir, spin, open, t] of LILIES) {
+      const f = { kind: "lily", x, y, R: size, tilt: tilt * D, dir: dir * D, spin: spin * D, open, t };
+      items.push(Object.assign(f, lilyParts(f, seed())));
+    }
     return { items };
   }
 
-  // a soft shadow cast round a flower onto whatever is already behind it
-  function shadow(P, it) {
-    const R = it.R * 1.18, x = it.x + it.R * 0.06, y = it.y + it.R * 0.1;
-    P.detail(() => {
-      const c = P.ctx;
-      c.globalCompositeOperation = "source-atop";
-      const g = c.createRadialGradient(x, y, R * 0.6, x, y, R);
-      g.addColorStop(0, `rgba(0,0,0,${it.kind === "orchid" ? 0.06 : 0.3})`);
-      g.addColorStop(1, "rgba(0,0,0,0)");
-      c.fillStyle = g;
-      c.fillRect(x - R, y - R, R * 2, R * 2);
-    });
-  }
-  const SHADOW = { juliet: 1, peony: 1, orchid: 1 };
-  const FLOWER = { juliet: 1, peony: 1, orchid: 0, lotv: 2, delph: 2, leaf: 0 };
-  const DRAW = { juliet, peony, orchid, orchidStem, lotv: lilyOfValley, delph: delphinium, leaf, stems, silkWrap, ribbon };
+  const FLOWER = { lily: 0, bud: 0, leaf: 0, jasmine: 3 }; // how each kind sways (asFlower)
+  const DRAW = { lily, bud, leaf, stem, grass, jasmine, wrap, ribbon };
   function draw(P, S) {
     P.ctx.lineCap = "round";
     P.ctx.lineJoin = "round";
     for (const it of S.items) {
       const fn = DRAW[it.kind];
-      if (SHADOW[it.kind]) shadow(P, it);
       if (it.kind in FLOWER) asFlower(P, FLOWER[it.kind], () => fn(P, it));
-      else if (it.sway) asFlower(P, 3, () => fn(P, it)); // hangs and swings from its top (js/ascii-engine.js)
+      else if (it.sway) asFlower(P, it.sway, () => fn(P, it)); // 3: a hanging tail, 4: a loop of the bow; both ripple (js/ascii-engine.js)
       else fn(P, it);
     }
+    // the finished picture comes from the live bouquet at rest, laid over these
+    // shapes, so nothing jumps when it starts to move
+    P.detail(() => {
+      const L = live(S), s = P.ctx.getTransform().a, pic = L && L.render({ scale: s });
+      if (!pic) return;
+      P.ctx.globalCompositeOperation = "source-atop";
+      P.ctx.drawImage(pic, L.box.x, L.box.y, L.box.w, L.box.h);
+    });
+  }
+  // the bouquet in moving 3D (js/live-bouquet.js); null where WebGL2 is missing
+  function live(S) {
+    if (S.live === undefined) S.live = window.LiveBouquet ? window.LiveBouquet.create({ items: S.items, spline, rng, w: 900, h: 1200 }) : null;
+    return S.live;
   }
 
   BOUQUETS["juliet-cascade"] = {
     id: "juliet-cascade",
-    name: "Juliet & Orchid Cascade",
-    blurb: "Juliet roses, cascading orchids, peonies",
+    name: "Moonlit Lily Crescent",
+    blurb: "Giant white lilies in a crescent moon, star jasmine, gold silk",
     width: 900,
     height: 1200,
     seed: 517,
     duration: 9,
-    envelopeAnchor: { x: 150, y: 1060, w: 110 },
-    // grows out of the tie, where the silk binds the stems
-    growFrom: { x: 0.6, y: 0.5 },
+    envelopeAnchor: { x: 108, y: 1060, w: 124 },
+    // grows out of the tie, where the gold silk binds the stems
+    growFrom: { x: 0.5, y: 0.72 },
     motes: "white", // the drifting background specks are small white dots
     cellScale: 0.7, // finer dots than usual, for the petals' detail
+    live,
+    // without WebGL2 the flowers sway as still pictures instead
+    sway: 0.3, // big, heavy heads nod only a little, so no gaps open between them
     threads: false, // crisp dots, no fibres drawn over the petals
     glow: 0.85, // a softer glow than usual, so the petals keep their shading
-    critters: { fish: false, pigeon: false, morphos: 2, monarchs: 0, phoneAll: true },
+    critters: { pigeon: false, morphos: 2, monarchs: 0, phoneAll: true },
     // the owner's painting (a starry night over a lake) fills the screen behind
     // it and forms out of dots together with the bouquet
     // made for one client: shown in the gallery as limited, and its link isn't sold
     limited: true,
     painting: "img/juliet-cascade-scene.jpg",
-    // a record in the corner plays its music as it opens (js/music.js)
-    music: { src: "audio/aylex-passionate.mp3", cover: "img/juliet-cascade-disc.jpg", title: "Passionate · Aylex", credit: "freetouse.com" },
+    // "Sunsetz" from Cigarettes After Sex's own channel plays as it opens; the
+    // record is the fallback (js/music.js)
+    music: { youtube: { id: "5-rbSNzU_b8", title: "Sunsetz", credit: "Cigarettes After Sex" }, src: "audio/aylex-passionate.mp3", cover: "img/juliet-cascade-disc.jpg", title: "Passionate · Aylex", credit: "freetouse.com" },
     // and comes alive once formed (js/painting-motion.js); in the painting's own
     // coordinates: the glowing lights and blue swirls [x, y, radius, spin rad/s],
     // the skyline (sky above) and the shore (water below)

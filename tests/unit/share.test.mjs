@@ -21,8 +21,9 @@ test("limit_counts_code_points", () => {
   assert.doesNotMatch(m, /[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
 });
 test("env_fallback", () => {
-  assert.equal(S.clampNote({ env: "blue" }).env, "cream");
+  assert.equal(S.clampNote({ env: "purple" }).env, "cream");
   assert.equal(S.clampNote({ env: "sage" }).env, "sage");
+  assert.equal(S.clampNote({ env: "blue" }).env, "blue");
 });
 test("empty_note_no_hash", () => {
   assert.equal(new URL(S.makeLink("tulips", {}, "https://x.io/")).hash, "");
@@ -39,5 +40,5 @@ test("link_shape", () => {
 });
 test("limits_constants", () => {
   assert.deepEqual(S.LIMITS, { to: 40, m: 150, from: 40 });
-  assert.deepEqual(S.ENV_COLORS, ["cream", "pink", "sage"]);
+  assert.deepEqual(S.ENV_COLORS, ["cream", "pink", "sage", "blue"]);
 });

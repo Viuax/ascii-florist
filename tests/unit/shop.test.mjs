@@ -163,7 +163,7 @@ test("new_catalog_items", () => {
   assert.ok(D.WRAP.pearl && D.WRAP.pearl.style === "fan", "white and pink fan wrap");
   assert.ok(!D.GIFT.hero, "the hero plush was taken out of the shop");
   assert.ok(D.READY["blush-lilies"] > 0, "ready-made blush lilies & roses has a price");
-  assert.ok(D.READY["juliet-cascade"] > 0, "ready-made Juliet & orchid cascade has a price");
+  assert.ok(D.READY["juliet-cascade"] > 0, "ready-made lily crescent has a price");
   assert.ok(D.READY["money-bouquet"] > 0, "ready-made money bouquet has a price");
   assert.deepEqual(D.BACKDROPS.map((b) => b.id), ["none", "gold", "swan", "swans", "starry"]);
 });

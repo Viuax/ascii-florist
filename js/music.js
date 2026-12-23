@@ -6,6 +6,8 @@
  *     keep:   a name: where the song had got to (and whether it was paused) is
  *             kept while the visitor moves between pages, and it carries on
  *             from there on the next page
+ *     youtube: { id, title, credit }: that song plays in YouTube's own player,
+ *             with the record beside it as its play button; src is the fallback
  *   Music.site()   the shop's own music, beside the "ascii florist" title
  * A black vinyl with the cover as its centre label. The music starts as the
  * page opens: at once where the browser allows it, otherwise with the
@@ -50,8 +52,92 @@
 .music.small .disc { box-shadow: 0 0 0 1px rgba(255,255,255,.12), 0 2px 8px rgba(0,0,0,.7); }
 .music.small .hint { right: 0; bottom: auto; left: auto; top: calc(100% + 8px); font-style: normal; }
 .music-mark { display: inline-flex; align-items: center; }
+/* beside YouTube's player: always says what it is and what a tap does */
+.music.tuned { right: calc(max(16px, env(safe-area-inset-right)) + 200px + 30px); bottom: calc(var(--tune-bottom) + 50px); }
+.music.tuned .hint { opacity: 1; right: 50%; transform: translateX(50%); width: 96px; white-space: normal; text-align: center; }
+.music.tuned::before { content: ""; position: absolute; z-index: 1; inset: 25%; border-radius: 50%; background: rgba(0,0,0,.72); }
+.music.tuned::after { content: ""; position: absolute; z-index: 2; inset: 37%; background: #fff4dc; clip-path: polygon(14% 0, 100% 50%, 14% 100%); }
+.music.tuned.on::after { clip-path: polygon(8% 0, 38% 0, 38% 100%, 62% 100%, 62% 0, 92% 0, 92% 100%, 8% 100%); }
+.tune { position: fixed; z-index: 6; right: max(16px, env(safe-area-inset-right)); bottom: var(--tune-bottom); width: 200px; height: 200px; }
+.tune iframe { display: block; width: 100%; height: 100%; border: 0; }
+:root { --tune-bottom: max(16px, env(safe-area-inset-bottom)); }
+@media (orientation: portrait) { :root { --tune-bottom: calc(max(12px, env(safe-area-inset-bottom)) + 48px); } }
 @media (max-width: 600px) { .music:not(.small) { width: 62px; height: 62px; } }
 @media (prefers-reduced-motion: reduce) { .music .disc { animation: none; } }`;
+
+  // A song we may only stream, in YouTube's own player, made to work like an
+  // <audio>. Their rules: at least 200px each way, always in view, nothing over it.
+  function tube(id, onFail) {
+    const box = document.createElement("div"), events = new EventTarget();
+    box.className = "tune";
+    box.append(document.createElement("div"));
+    document.body.append(box);
+    let player = null, wanted = false, started = false, at = 0, retried = false;
+    const fail = () => {
+      if (!box.isConnected) return;
+      clearTimeout(slow);
+      box.remove();
+      onFail();
+    };
+    const slow = setTimeout(fail, 12000); // blocked or offline: don't leave an empty box
+    root.onYouTubeIframeAPIReady = () => box.isConnected && new root.YT.Player(box.firstChild, {
+      host: "https://www.youtube-nocookie.com",
+      videoId: id,
+      playerVars: { autoplay: 1, playsinline: 1, origin: location.origin },
+      events: {
+        onReady: (e) => {
+          clearTimeout(slow);
+          player = e.target;
+          if (wanted) player.playVideo();
+        },
+        onStateChange: (e) => {
+          const S = root.YT.PlayerState;
+          if (e.data === S.PLAYING) {
+            if (retried && !wanted) return e.target.pauseVideo(); // paused while the retry was loading
+            wanted = true;
+            if (!started && e.target.getCurrentTime() > 1) e.target.seekTo(0, true); // always from the beginning
+            started = true;
+            retried = false;
+            events.dispatchEvent(new Event("playing"));
+          } else if (e.data === S.PAUSED) {
+            wanted = false;
+            at = e.target.getCurrentTime();
+            events.dispatchEvent(new Event("pause"));
+          } else if (e.data === S.ENDED) {
+            e.target.seekTo(0, true); // round again
+            e.target.playVideo();
+          }
+        },
+        // a hiccup gets one more try from the same spot; only a song that never
+        // played at all is given up for the record
+        onError: (e) => {
+          if (!retried) {
+            retried = true;
+            e.target.loadVideoById(id, e.target.getCurrentTime() || at);
+          } else if (started) events.dispatchEvent(new Event("pause"));
+          else fail();
+        },
+      },
+    });
+    const api = document.createElement("script");
+    api.src = "https://www.youtube.com/iframe_api";
+    api.onerror = fail;
+    document.head.append(api);
+    return {
+      addEventListener: (...a) => events.addEventListener(...a),
+      // settles once it is heard; while the browser holds the sound back it waits
+      play: () => new Promise((heard) => {
+        events.addEventListener("playing", heard, { once: true });
+        wanted = true;
+        retried = false;
+        if (player) player.playVideo();
+      }),
+      pause() {
+        wanted = false;
+        if (player) player.pauseVideo();
+      },
+    };
+  }
 
   function mount(m) {
     if (!m || !m.src || document.querySelector(".music")) return null;
@@ -60,16 +146,17 @@
     style.textContent = CSS;
     document.head.append(style);
 
+    const song = m.youtube || m;
     const btn = document.createElement("button");
     btn.type = "button";
     const beside = typeof m.beside === "string" ? document.querySelector(m.beside) : m.beside;
-    btn.className = "music" + (beside ? " small" : m.corner === "top-left" ? " tl" : "");
+    btn.className = "music" + (beside ? " small" : m.youtube ? " tuned" : m.corner === "top-left" ? " tl" : "");
     btn.setAttribute("aria-pressed", "false");
-    btn.setAttribute("aria-label", "Play music: " + (m.title || "music"));
+    btn.setAttribute("aria-label", "Play music: " + (song.title || "music"));
     btn.innerHTML = '<span class="disc"><span class="label"></span></span><span class="hint"></span>';
     if (m.cover) btn.querySelector(".label").style.backgroundImage = `url("${m.cover}")`;
     const hint = btn.querySelector(".hint");
-    hint.textContent = "♪ " + (m.title || "play") + (m.credit ? " · " + m.credit : "");
+    hint.textContent = "♪ " + (song.title || "play") + (song.credit ? " · " + song.credit : "");
     if (!beside) document.body.append(btn);
     else if (beside.tagName === "A") {
       // a link can't hold a button: the two sit together in a wrapper where the link was
@@ -79,10 +166,18 @@
       wrap.append(beside, btn);
     } else beside.append(btn);
 
-    const audio = new Audio();
-    audio.src = m.src;
-    audio.loop = true;
-    audio.preload = "auto";
+    const audio = m.youtube ? tube(m.youtube.id, () => {
+      // YouTube can't play it here: start over with the bouquet's own record
+      settle();
+      cancelAnimationFrame(raf);
+      for (const el of [btn, cv, style]) el.remove();
+      mount(Object.assign({}, m, { youtube: null }));
+    }) : new Audio();
+    if (!m.youtube) {
+      audio.src = m.src;
+      audio.loop = true;
+      audio.preload = "auto";
+    }
     // carry on from where the last page left off
     const KEY = m.keep ? "music:" + m.keep : null;
     let saved = null;
@@ -139,7 +234,7 @@
     // how loud the music is right now (0..1), when the browser lets us listen
     let analyser = null, bins = null;
     function listen() {
-      if (analyser || !(root.AudioContext || root.webkitAudioContext)) return;
+      if (analyser || m.youtube || !(root.AudioContext || root.webkitAudioContext)) return;
       try {
         const ac = new (root.AudioContext || root.webkitAudioContext)();
         const srcNode = ac.createMediaElementSource(audio);
@@ -221,7 +316,7 @@
       playing = on;
       btn.classList.toggle("on", on);
       btn.setAttribute("aria-pressed", String(on));
-      btn.setAttribute("aria-label", (on ? "Pause music: " : "Play music: ") + (m.title || "music"));
+      btn.setAttribute("aria-label", (on ? "Pause music: " : "Play music: ") + (song.title || "music"));
       if (on) {
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(frame);
@@ -238,19 +333,25 @@
       if (gesture) listen();
       return audio.play().then(() => setOn(true));
     };
-    // start as the page opens; if the browser holds the sound back, start on the first interaction
+    // start as the page opens; if the browser holds the sound back, start on the
+    // first interaction it accepts (a finger going down isn't one, lifting it is)
     const GESTURES = ["pointerdown", "keydown", "touchend"];
     let unlocking = false;
-    const unlock = (e) => {
-      GESTURES.forEach((g) => document.removeEventListener(g, unlock, true));
-      if (playing || paused) return;
-      if (e && btn.contains(e.target)) unlocking = true; // this tap is on the record: it starts it, not toggles it
-      play(true).catch(failed);
-    };
-    if (!paused) play(false).catch((e) => {
-      if (e && e.name === "NotAllowedError") GESTURES.forEach((g) => document.addEventListener(g, unlock, true));
-      else failed();
+    const settle = () => GESTURES.forEach((g) => document.removeEventListener(g, unlock, true));
+    const begin = (gesture) => play(gesture).then(settle, (e) => {
+      if (e && e.name === "NotAllowedError") return;
+      settle();
+      failed();
     });
+    const unlock = (e) => {
+      if (playing || paused) return settle();
+      if (btn.contains(e.target)) unlocking = true; // this tap is on the record: it starts it, not toggles it
+      begin(true);
+    };
+    if (!paused) {
+      GESTURES.forEach((g) => document.addEventListener(g, unlock, true));
+      begin(false);
+    }
     btn.addEventListener("click", () => {
       if (unlocking) {
         unlocking = false;
@@ -267,6 +368,7 @@
       play(true).catch(failed);
     });
     audio.addEventListener("pause", () => playing && setOn(false));
+    audio.addEventListener("playing", () => playing || setOn(true));
     return { button: btn, audio };
   }
 

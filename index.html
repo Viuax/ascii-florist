@@ -94,7 +94,7 @@
         padding: 0,
         fitWidth: narrow() ? 0.62 : 1,
         reserveBottom: () => (narrow() ? 200 : 0),
-        // a betta behind the flowers, a white pigeon flying over, butterflies settling on them
+        // a white pigeon flying over, butterflies settling on them
         critters: Critters.create({ avoid: () => [...document.querySelectorAll(".side")].map((el) => el.getBoundingClientRect()) }),
         onDone: () => fades.forEach((el) => el.classList.add("show")),
       })));

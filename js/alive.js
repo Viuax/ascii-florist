@@ -133,7 +133,8 @@
 
   // A bouquet can set its own staging: where it grows from (growFrom), the
   // look of the drifting specks (motes), a painting behind it that forms with
-  // it (painting), finer dots (cellScale), less glow,
+  // it (painting), finer dots (cellScale), a gentler
+  // breeze for heavy flowers (sway), less glow,
   // no fibres over the petals (threads: false), and animals to share the
   // scene (critters: options for js/critters.js, used where it is loaded).
   function stage(b) {
@@ -142,6 +143,7 @@
     if (b.growFrom) out.growFrom = b.growFrom;
     if (b.motes) out.motes = b.motes;
     if (b.cellScale) out.cellScale = b.cellScale;
+    if (b.sway != null) out.sway = b.sway;
     if (b.glow != null) out.glow = b.glow;
     if (b.painting) out.painting = b.painting;
     if (b.paintingMotion) out.paintingMotion = b.paintingMotion;

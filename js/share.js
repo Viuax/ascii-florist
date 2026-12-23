@@ -6,7 +6,7 @@
   "use strict";
 
   const LIMITS = { to: 40, m: 150, from: 40 };
-  const ENV_COLORS = ["cream", "pink", "sage"];
+  const ENV_COLORS = ["cream", "pink", "sage", "blue"];
 
   function encode(obj) {
     const bytes = new TextEncoder().encode(JSON.stringify(obj));

@@ -83,6 +83,7 @@
         stars: true,
         startDelay: 0.5,
         cellSize: null,
+        sway: 1, // how far the flowers nod in the breeze; <1 for big, heavy ones
         cellScale: 1, // <1: finer dots than the screen size would pick
         fitWidth: 1, // <1 lets the bouquet's outer leaf tips run off narrow screens
         glow: 1.3,
@@ -473,6 +474,9 @@
     let cellsBefore = null, cellsAfter = null, swapped = false;
     let maskPix = null, colorPix = null, threadFrom = 0, threadStrokes = 0, fmodes = new Map();
     let windSet = null, windCells = [], petals = [], lastPetal = 0;
+    // a bouquet that can draw itself live (bouquet.live): from the swap on, all of
+    // it moves on the wind layer, and its own cells are no longer drawn
+    let live = null, liveFrom = 0, liveOwn = null, liveUnder = [], stir = 0;
     let motion = null, motionOn = false, paintCells = [];
     // can the painting move on its own layer from now on?
     function livePainting() {
@@ -513,7 +517,7 @@
       x.setTransform(fit.s, 0, 0, fit.s, fit.ox, fit.oy);
       x.imageSmoothingEnabled = false;
       // Each flower is painted in its own colour: red and green hold a code for it,
-      // blue (200-203) how its threads run (fan / swirl / scatter) or (203) that it
+      // blue (200-204) how its threads run (fan / swirl / scatter), or (203) that it
       // hangs, like a ribbon, and swings from its top. The codes are spread far
       // apart and kept in a list, so where two flowers' edges blend, the colour in
       // between is not mistaken for a third flower.
@@ -526,17 +530,27 @@
       };
       const P = {
         ctx: x, mode: "mask", part: "other", fid: 0, nextId: 0,
-        fill() { x.fillStyle = col(this); x.fill(); },
-        stroke(c, t, lw) { x.lineWidth = lw; x.strokeStyle = col(this); x.stroke(); },
+        fill() {
+          x.fillStyle = col(this);
+          x.fill();
+          // silk takes its half-covered edge dots along, or they'd hang in the air behind it
+          if (this.part === "flower" && this.fmode >= 3) this.stroke(0, 0, 0);
+        },
+        stroke(c, t, lw) { x.lineWidth = lw + (this.part === "flower" && this.fmode >= 3 ? (cellW * 1.7) / fit.s : 0); x.strokeStyle = col(this); x.stroke(); },
         detail() {},
       };
       draw(P);
       // cell -> id of the flower or leaf covering it (fully covered pixels only)
       const d = x.getImageData(0, 0, cw, ch).data, map = new Map();
+      const silk = [...codes].filter(([, e]) => e[1] >= 3).map(([k, e]) => ({ r: k & 255, g: k >> 8, b: 200 + e[1], id: e[0] }));
       // the flower a pixel belongs to, or -1
       const idAt = (i) => {
-        const e = d[i + 2] >= 200 && d[i + 2] <= 203 && codes.get(d[i] + d[i + 1] * 256);
-        return e && e[1] === d[i + 2] - 200 ? e[0] : -1;
+        const e = d[i + 2] >= 200 && d[i + 2] <= 204 && codes.get(d[i] + d[i + 1] * 256);
+        if (e && e[1] === d[i + 2] - 200) return e[0];
+        // silk is painted in many overlapping slices, whose blended edges round its
+        // code off by a step or two (never as far as a flower's own 200)
+        for (const s of silk) if (Math.abs(d[i] - s.r) < 3 && Math.abs(d[i + 1] - s.g) < 3 && Math.abs(d[i + 2] - s.b) < 3) return s.id;
+        return -1;
       };
       maskPix = { d, cw, ch, idAt };
       for (const [id, mode] of codes.values()) fmodes.set(id, mode);
@@ -593,7 +607,15 @@
           g.px = n ? sx / n : g.cx;
           g.py = g.top;
           g.w = 1.7 + Math.abs(h2) * 1.1;
-          g.amp = (0.035 + Math.abs(h2) * 0.025) * Math.min(1.4, (H * 0.25) / Math.max(1, g.bot - g.top));
+          g.amp = 0.02;
+          g.wave = { side: 0, from: g.top, len: Math.max(1, g.bot - g.top), size: 0.2 };
+        } else if (fmodes.get(id) === 4) {
+          // a bow's loop flutters from the knot, the side nearer the bouquet's middle
+          const right = g.cx < fit.ox + (bouquet.width * fit.s) / 2;
+          g.px = right ? g.right : g.left;
+          g.py = g.cy;
+          g.amp = 0.05;
+          g.wave = { side: right ? -1 : 1, from: g.px, len: Math.max(1, g.right - g.left), size: 0.12 };
         }
         g.cos = 1;
         g.sin = 0;
@@ -746,12 +768,62 @@
       }
     }
 
+    // How far silk is pushed aside at a point: a wave that runs from where it is
+    // tied to its free end, growing on the way. A hanging tail moves sideways
+    // (v is y), a bow's loop up and down (v is x).
+    function rippleAt(g, v, t, gust) {
+      const w = g.wave, u = clamp(((v - w.from) * (w.side || 1)) / w.len, 0, 1);
+      return w.len * w.size * gust * Math.pow(u, 1.3) * (Math.sin(t * g.w * 1.25 + g.ph - u * 5) + 0.35 * Math.sin(t * g.w * 2.1 + g.ph * 2 - u * 9));
+    }
+    // the picture in strips one dot wide, each pushed by the wave
+    function drawRipple(g, P, cv) {
+      const kx = cv.width / P.w, ky = cv.height / P.h;
+      if (g.wave.side) {
+        for (let x = g.left; x < g.right; x += cellW) {
+          const w = cellW + 0.4;
+          wctx.drawImage(cv, (x - P.x0) * kx, 0, w * kx, cv.height, x, P.y0 + g.ripple(x), w, P.h);
+        }
+      } else {
+        for (let y = g.top; y < g.bot; y += cellH) {
+          const h = cellH + 0.4;
+          wctx.drawImage(cv, 0, (y - P.y0) * ky, cv.width, h * ky, P.x0 + g.ripple(y), y, P.w, h);
+        }
+      }
+    }
+
+    // the live bouquet, in the page's own dots on the page's own grid; the
+    // flowers' groups follow it, so whatever sits on them moves along
+    function drawLive(t) {
+      if (!liveFrom) liveFrom = t;
+      const k = clamp((t - liveFrom) / 2.5, 0, 1), on = o.interactive && pointer.active;
+      stir += ((on ? 1 : 0) - stir) * (on ? 0.12 : 0.05);
+      if (on) live.at = { x: (pointer.x - fit.ox) / fit.s, y: (pointer.y - fit.oy) / fit.s, r: (o.repelRadius * 1.2) / fit.s };
+      const b = live.box, px = (v) => Math.round(v * dpr) / dpr, bx = px(fit.ox + b.x * fit.s), by = px(fit.oy + b.y * fit.s);
+      const pic = live.render({
+        scale: fit.s * dpr, cell: cellW * dpr, grid: [(gx - bx) * dpr, (gy - by) * dpr], t: t - liveFrom, k: k * k * (3 - 2 * k),
+        pointer: live.at ? Object.assign({ on: stir }, live.at) : null,
+      });
+      if (!pic) return;
+      wctx.clearRect(0, 0, W, H);
+      wctx.globalAlpha = 1;
+      wctx.drawImage(pic, bx, by, pic.width / dpr, pic.height / dpr);
+      for (const g of groups.values()) {
+        const h = g.head;
+        g.cos = Math.cos(h ? h.a : 0);
+        g.sin = Math.sin(h ? h.a : 0);
+        g.dx = h ? h.dx * fit.s : 0;
+        g.dy = h ? h.dy * fit.s : 0;
+      }
+    }
+
     function drawWind(t) {
+      if (live) return drawLive(t);
       const gust = gustAt(t);
       for (const g of groups.values()) {
-        const a = g.amp * (Math.sin(t * g.w + g.ph) * gust + 0.35 * (gust - 0.8) * 2);
+        const a = g.amp * (g.wave ? 1 : o.sway) * (Math.sin(t * g.w + g.ph) * gust + 0.35 * (gust - 0.8) * 2);
         g.cos = Math.cos(a);
         g.sin = Math.sin(a);
+        if (g.wave) g.ripple = (v) => rippleAt(g, v, t, gust);
       }
       wctx.clearRect(0, 0, W, H);
       if (!threadFrom) threadFrom = t;
@@ -774,7 +846,8 @@
             wctx.drawImage(P.dim, P.x0, P.y0, P.w, P.h);
           } else {
             wctx.globalAlpha = 1;
-            wctx.drawImage(P.full, P.x0, P.y0, P.w, P.h);
+            if (g.wave) drawRipple(g, P, P.full);
+            else wctx.drawImage(P.full, P.x0, P.y0, P.w, P.h);
           }
           wctx.restore();
         }
@@ -783,7 +856,11 @@
         // touches are lifted out of the picture and drawn where they're pushed
         let moving = false;
         for (const c of g.cells) {
-          const rx = c.x + cellW / 2 - g.px, ry = c.y + cellH / 2 - g.py;
+          let rx = c.x + cellW / 2 - g.px, ry = c.y + cellH / 2 - g.py;
+          if (g.wave) {
+            if (g.wave.side) ry += g.ripple(c.x);
+            else rx += g.ripple(c.y);
+          }
           const x = g.px + rx * g.cos - ry * g.sin - cellW / 2, y = g.py + rx * g.sin + ry * g.cos - cellH / 2;
           let tx = 0, ty = 0;
           if (pointer.active) {
@@ -1265,6 +1342,9 @@
       spriteFrames = [];
       windSet = null;
       windCells = [];
+      live = liveOwn = null;
+      liveFrom = 0;
+      liveUnder = [];
       petals = [];
       threadFrom = 0;
       threadStrokes = 0;
@@ -1278,6 +1358,7 @@
       const scene = bouquet.build(mulberry32(bouquet.seed || 1));
       A.swap(false);
       motionOn = livePainting(); // then the painting leaves this canvas
+      live = A.breeze && !reduceMotion && bouquet.live ? bouquet.live(scene) : null;
       try {
         cellsAfter = sampleFrame((P) => {
           paintPainting(P.ctx, "color");
@@ -1293,6 +1374,14 @@
           cellsAfter = cellsAfter.filter((c) => own[c.gi] > 0.5);
         }
         windSet = A.breeze ? maskCells((P) => bouquet.draw(P, scene)) : null;
+        if (live) {
+          liveOwn = coverage((P) => bouquet.draw(P, scene));
+          // what shows where the live bouquet moves away from its place
+          if (!motionOn) liveUnder = sampleFrame((P) => {
+            paintPainting(P.ctx, "color");
+            if (o.decorate) o.decorate(P);
+          }, { x: -1e4, y: -1e4, w: 2e4, h: 2e4 }, 12);
+        }
       } finally {
         A.swap(true);
       }
@@ -1312,18 +1401,29 @@
           c.dist = true; // swaying cells live on their own layer and skip the twinkle
           c.fid = windSet.get(c.gi);
           windCells.push(c);
-        } else drawLayer(c);
+        } else if (live && liveOwn[c.gi] > 0) c.dist = true;
+        else drawLayer(c);
       }
+      for (const c of liveUnder) if (liveOwn[c.gi] > 0) drawLayer(c);
       buildGroups();
-      if (o.alive.threads !== false) buildThreads();
-      buildGroupPictures();
+      if (live) {
+        const near = (g, h) => Math.hypot(g.cx - fit.ox - h.x * fit.s, g.cy - fit.oy - h.y * fit.s);
+        for (const g of groups.values()) {
+          g.head = live.heads.find((h) => near(g, h) < h.R * fit.s * 0.4) || null;
+          g.px = g.cx;
+          g.py = g.cy;
+        }
+      } else {
+        if (o.alive.threads !== false) buildThreads();
+        buildGroupPictures();
+      }
       maskPix = colorPix = null; // only needed while building
       computeFocus();
       if (motionOn) {
         // the moving painting takes over its cells, around the bouquet's; it also
         // runs under the swaying flowers, to show wherever they move away from
         const covered = new Uint8Array(rows * cols);
-        for (const c of cells) if (!windSet || !windSet.has(c.gi)) covered[c.gi] = 255;
+        for (const c of cells) if (!c.dist) covered[c.gi] = 255;
         motion.layout({ W, H, dpr, cell: cellW, gx, gy, cols, rows, covered, glow: o.glow });
         motion.show();
       }
@@ -1705,7 +1805,7 @@
       get alive() {
         let threads = 0;
         for (const g of groups.values()) if (g.thread) threads++;
-        return { breeze: windCells.length, sprites: spriteList.length, threads, strokes: threadStrokes };
+        return { live: !!live, breeze: windCells.length, sprites: spriteList.length, threads, strokes: threadStrokes };
       },
       get scale() {
         return fit.s;

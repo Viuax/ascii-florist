@@ -691,8 +691,8 @@
   }
 
   // ---------- envelope tucked into the bouquet ----------
-  const ENVELOPE_RGB = { cream: [236, 224, 196], pink: [240, 170, 190], sage: [170, 190, 150], white: [252, 252, 248] };
-  // o: {x, y (centre), w, color: "cream"|"pink"|"sage", t = 0.95}
+  const ENVELOPE_RGB = { cream: [236, 224, 196], pink: [240, 170, 190], sage: [170, 190, 150], blue: [122, 172, 238], white: [252, 252, 248] };
+  // o: {x, y (centre), w, color: "cream"|"pink"|"sage"|"blue", t = 0.95}
   function envelope(P, o) {
     const ctx = P.ctx;
     const c = ENVELOPE_RGB[o.color] || ENVELOPE_RGB.cream;

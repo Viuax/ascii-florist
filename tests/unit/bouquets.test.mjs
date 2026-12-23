@@ -37,11 +37,13 @@ test("juliet_cascade_staging", () => {
   // black stage, white drifting dots, two blue morphos (also on phones), finer dots
   const b = globalThis.BOUQUETS["juliet-cascade"];
   assert.equal(b.motes, "white");
-  assert.deepEqual(b.critters, { fish: false, pigeon: false, morphos: 2, monarchs: 0, phoneAll: true });
+  assert.deepEqual(b.critters, { pigeon: false, morphos: 2, monarchs: 0, phoneAll: true });
   assert.ok(b.cellScale > 0 && b.cellScale < 1);
   assert.equal(b.threads, false);
-  const kinds = new Set(b.build(mulberry32(b.seed)).items.map((i) => i.kind));
-  for (const k of ["juliet", "peony", "orchid", "lotv", "delph", "ribbon", "silkWrap"]) assert.ok(kinds.has(k), k);
+  const items = b.build(mulberry32(b.seed)).items, kinds = new Set(items.map((i) => i.kind));
+  for (const k of ["lily", "bud", "grass", "jasmine", "ribbon", "wrap"]) assert.ok(kinds.has(k), k);
+  assert.equal(items.filter((i) => i.kind === "lily").length, 7, "seven giant lilies");
+  assert.deepEqual(items.filter((i) => i.kind === "ribbon" && i.sway).map((i) => i.sway), [3, 3, 3, 4, 4], "three tails and two loops ripple");
 });
 test("juliet_cascade_painting", async () => {
   // the owner's painting ships with the site (a same-origin JPEG the engine can read)
@@ -73,6 +75,7 @@ test("juliet_cascade_music", async () => {
   const m = globalThis.BOUQUETS["juliet-cascade"].music;
   for (const f of [m.src, m.cover]) assert.ok(fs.existsSync(new URL("../../" + f, import.meta.url)), f);
   assert.ok(m.title && m.credit);
+  assert.match(m.youtube.id, /^[\w-]{11}$/, "its song on YouTube");
 });
 test("catalog_fallback", () => {
   assert.equal(globalThis.Catalog.get("nope").id, "white-lilies");

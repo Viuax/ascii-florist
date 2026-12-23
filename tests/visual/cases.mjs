@@ -347,11 +347,11 @@ export const cases = [
     lit: false,
     check: async (page) => {
       const hrefs = await page.$$eval("#grid .card", (els) => els.map((e) => e.getAttribute("href")));
-      // the Juliet cascade was made for a client: it's the custom-development example, not a grid card
+      // the lily crescent (id juliet-cascade) was made for a client: it's the custom-development example, not a grid card
       const ids = ["money-bouquet", "blush-lilies", "white-lilies", "garden-mix", "pink-lily", "red-roses", "spider-lily", "tulips"];
       assert(hrefs.length === 8, `expected 8 cards, got ${hrefs.length}`);
       const ex = await page.$eval("#custom", (s) => ({ href: s.querySelector("#example").getAttribute("href"), name: s.querySelector("#example-name").textContent, req: !!s.querySelector("#request") }));
-      assert(ex.href === "send.html?b=juliet-cascade" && ex.name === "Juliet & Orchid Cascade" && ex.req, "custom section " + JSON.stringify(ex));
+      assert(ex.href === "send.html?b=juliet-cascade" && ex.name === "Moonlit Lily Crescent" && ex.req, "custom section " + JSON.stringify(ex));
       assert(JSON.stringify(hrefs) === JSON.stringify(ids.map((i) => "send.html?b=" + i)), "card hrefs: " + hrefs.join(","));
       await page.evaluate(() => document.querySelector("#grid .card:last-child").scrollIntoView());
       await new Promise((r) => setTimeout(r, 6000));
@@ -402,6 +402,121 @@ export const cases = [
         skipGone: getComputedStyle(document.querySelector("#skip")).display === "none",
       }));
       assert(r.done && r.panels && r.skipGone, "skip jumps to the finished intro: " + JSON.stringify(r));
+    },
+  },
+  {
+    // the lily crescent draws itself live, every petal moving; without WebGL2 it still blooms and sways
+    name: "bloom-live",
+    url: "bloom.html?b=juliet-cascade",
+    lit: false, // the first canvas is the painting's own
+    waitMs: 11000,
+    check: async (page) => {
+      const alive = () => page.evaluate(() => window.__engine.alive);
+      assert((await alive()).live, "drawn live " + JSON.stringify(await alive()));
+      const moved = await page.evaluate(() => {
+        const b = BOUQUETS["juliet-cascade"], L = b.live(b.build(Math.random)), cv = document.createElement("canvas");
+        const shot = (o) => {
+          const pic = L.render(Object.assign({ scale: 0.3 }, o));
+          cv.width = pic.width;
+          cv.height = pic.height;
+          const x = cv.getContext("2d", { willReadFrequently: true });
+          x.drawImage(pic, 0, 0);
+          return x.getImageData(0, 0, cv.width, cv.height).data;
+        };
+        const part = (a, c) => { let n = 0, all = 0; for (let i = 0; i < a.length; i += 4) if (a[i + 3] || c[i + 3]) { all++; if (Math.abs(a[i] - c[i]) > 12) n++; } return n / all; };
+        let together = 0, fastest = 0, before = null;
+        for (let i = 0; i < 600; i++) {
+          L.render({ scale: 0.05, t: i / 10, k: 1 });
+          const now = L.heads.map((h) => h.dx);
+          if (before) {
+            const v = now.map((x, j) => (x - before[j]) * 10);
+            if (v.every((x) => x >= 0) || v.every((x) => x <= 0)) together += 1 / 599;
+            fastest = Math.max(fastest, ...v.map(Math.abs));
+          }
+          before = now;
+        }
+        return { together, fastest, still: part(shot({ t: 3, k: 0 }), shot({ t: 4, k: 0 })), wind: part(shot({ t: 3, k: 1 }), shot({ t: 4, k: 1 })) };
+      });
+      assert(moved.together > 0.85 && moved.fastest < 20, "one slow wind moves every lily the same way " + JSON.stringify(moved));
+      assert(moved.still === 0 && moved.wind > 0.25, "still at rest, moving all over in the wind " + JSON.stringify(moved));
+      await page.evaluateOnNewDocument(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === "webgl2" ? null : get.call(this, kind, ...a); };
+      });
+      await page.reload();
+      await page.waitForFunction(() => window.__engine && window.__engine.alive.breeze > 0, { timeout: 25000 });
+      assert(!(await alive()).live, "falls back without WebGL2");
+    },
+  },
+  {
+    // the lily crescent's song, with a stand-in for YouTube's player that does what the test says
+    name: "bloom-song",
+    url: "bloom.html?b=juliet-cascade",
+    lit: false,
+    waitMs: 0,
+    check: async (page, size) => {
+      const stub = `(() => {
+        const S = { ENDED: 0, PLAYING: 1, PAUSED: 2 };
+        class Player {
+          constructor(el, o) {
+            window.__yt = this; this.o = o; this.log = []; this.t = 0;
+            const f = document.createElement("iframe"); el.replaceWith(f);
+            setTimeout(() => o.events.onReady({ target: this }), 50);
+          }
+          state(data) { this.o.events.onStateChange({ target: this, data }); }
+          error(data) { this.o.events.onError({ target: this, data }); }
+          playVideo() { this.log.push("play"); if (!window.__held) this.state(1); }
+          pauseVideo() { this.log.push("pause"); this.state(2); }
+          seekTo(t) { this.log.push("seek" + t); this.t = t; }
+          getCurrentTime() { return this.t; }
+          loadVideoById(id, t) { this.log.push("load" + t); }
+        }
+        window.YT = { Player, PlayerState: S };
+        onYouTubeIframeAPIReady();
+      })();`;
+      await page.setRequestInterception(true);
+      page.on("request", (r) => r.url().includes("youtube.com/iframe_api") ? r.respond({ contentType: "text/javascript", body: stub }) : r.continue());
+      const label = () => page.$eval(".music", (b) => b.getAttribute("aria-label"));
+      const yt = (fn, ...a) => page.evaluate((f, x) => window.__yt[f](...x), fn, a);
+      const open = async () => { await page.reload(); await page.waitForFunction(() => window.__yt && window.__yt.log.length); };
+
+      await open();
+      assert(await label() === "Pause music: Sunsetz", "plays as it opens: " + await label());
+      const [player, record] = await page.evaluate(() => [".tune", ".music"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height }; }));
+      assert(player.w >= 200 && player.h >= 200 && player.l >= 0 && player.r <= size.width && player.b <= size.height, "player whole and big enough " + JSON.stringify(player));
+      assert(record.r <= player.l && record.l >= 0, "record beside the player, not over it " + JSON.stringify(record));
+      await page.click(".music");
+      assert(await label() === "Play music: Sunsetz", "record pauses");
+      await page.click(".music");
+      assert(await label() === "Pause music: Sunsetz", "record plays again");
+      // a hiccup mid-song tries again from the same spot, and never swaps the song
+      await page.evaluate(() => (window.__yt.t = 42));
+      await yt("error", 5);
+      assert((await page.evaluate(() => window.__yt.log)).includes("load42"), "retries where it was");
+      await page.click(".music"); // paused while it was loading again
+      await yt("state", 1);
+      assert(await label() === "Play music: Sunsetz" && (await page.evaluate(() => window.__yt.log.at(-1))) === "pause", "a retry doesn't undo a pause");
+      await page.click(".music");
+      await yt("error", 5);
+      await yt("error", 5);
+      assert(await label() === "Play music: Sunsetz", "keeps the song after a second error: " + await label());
+      await yt("state", 1);
+      await yt("state", 0);
+      assert((await page.evaluate(() => window.__yt.log.slice(-2).join())) === "seek0,play", "goes round again");
+
+      // sound held back by the browser: the first tap on the page starts it
+      await page.evaluateOnNewDocument(() => (window.__held = true));
+      await open();
+      assert(await label() === "Play music: Sunsetz", "waits while held back");
+      await page.evaluate(() => (window.__held = false));
+      await page.mouse.click(20, 20);
+      assert(await label() === "Pause music: Sunsetz", "first tap starts it");
+
+      // a song that never plays gives way to the bouquet's own record
+      await open();
+      await yt("error", 150);
+      await yt("error", 150);
+      assert(!(await page.$(".tune")) && (await page.$$(".music")).length === 1 && /Passionate/.test(await label()), "falls back to the record: " + await label());
     },
   },
   { name: "bloom-money-bouquet", url: "bloom.html?b=money-bouquet", waitMs: 11000 },
