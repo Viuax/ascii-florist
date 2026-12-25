@@ -26,6 +26,18 @@ You need Node.js 21 or newer. The site has no build step, and `npm run dev` and 
 | `help.html` | How it works, terms and privacy |
 | `pay-demo.html` | Stand-in payment page for demo payments |
 
+## Where things are
+
+- `js/ascii-engine.js`: turns a painted bouquet into animated characters
+- `js/bouquets/`: the ready-made bouquets, one file each
+- `js/catalog.js`: the order of the bouquets in the gallery
+- `js/compose.js`: turns a shop order into a bouquet the engine can draw
+- `js/flora*.js`: drawings of the flowers, wraps, ribbons and gifts
+- `js/share.js`: packs the bouquet and note into a link
+- `js/config.js`: site settings
+- `worker/`: the payment and short link API
+- `tests/`: unit tests and browser smoke tests
+
 ## Smoke test options
 
 - `npm run smoke -- --only <name>`: run one case; the names are in `tests/visual/cases.mjs`
