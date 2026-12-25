@@ -65,10 +65,11 @@ Links people send look like `https://ascii-florist-pay.<you>.workers.dev/x7k2pq`
 
 Paid links are signed by a small Cloudflare Worker (`worker/`); the recipient page checks the signature and shows unpaid links as a "preview". To go live:
 
-1. `npm run keygen`; put the public key in `js/config.js`, and the private key in the Worker: `cd worker && npx wrangler secret put PRIVATE_KEY`.
-2. `npx wrangler kv namespace create ORDERS`; paste its id into `worker/wrangler.toml`.
-3. `npx wrangler deploy`; put the Worker URL in `js/config.js` as `api`.
-4. byl.mn: fill in `worker/src/byl.mjs`, then set `MOCK_PAYMENTS = "0"` in `wrangler.toml`.
+1. Set up the Worker by following [Short links](#short-links-do-this-first). Payments use the same Worker, keys and storage.
+2. Fill in `worker/src/byl.mjs` with the byl.mn details.
+3. In `worker/wrangler.toml`, set `MOCK_PAYMENTS = "0"` and `FREE_LINKS = "0"`.
+4. In `js/config.js`, set `freeLinks: false`.
+5. `cd worker && npx wrangler deploy`, then commit and push the site.
 
 ## Prices and limits
 
