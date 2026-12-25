@@ -13,6 +13,19 @@ You need Node.js 21 or newer. The site has no build step, and `npm run dev` and 
 - `npm run smoke`: browser smoke tests (needs Google Chrome; starts its own dev server)
 - `npm run keygen`: make the link-signing key pair
 
+## Pages
+
+| Page | What it is for |
+| --- | --- |
+| `index.html` | Home |
+| `gallery.html` | Choose a ready-made bouquet |
+| `shop.html` | Build your own bouquet |
+| `send.html` | Send a ready-made bouquet with a note |
+| `checkout.html` | Review the order, pay and get the link |
+| `bloom.html` | What the recipient opens |
+| `help.html` | How it works, terms and privacy |
+| `pay-demo.html` | Stand-in payment page for demo payments |
+
 ## Smoke test options
 
 - `npm run smoke -- --only <name>`: run one case; the names are in `tests/visual/cases.mjs`
