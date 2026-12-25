@@ -70,4 +70,9 @@ Paid links are signed by a small Cloudflare Worker (`worker/`); the recipient pa
 3. `npx wrangler deploy`; put the Worker URL in `js/config.js` as `api`.
 4. byl.mn: fill in `worker/src/byl.mjs`, then set `MOCK_PAYMENTS = "0"` in `wrangler.toml`.
 
-Prices live in `js/shop-data.js`.
+## Prices and limits
+
+Prices, in tugrik (₮), live in `js/shop-data.js`. The site and the Worker share that file, so deploy the Worker again after changing a price.
+
+- A bouquet holds up to 40 stems, and up to 24 of one flower.
+- The note holds up to 150 characters. The "to" and "from" names hold up to 40 each.
