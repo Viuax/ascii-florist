@@ -63,7 +63,7 @@ Links people send look like `https://ascii-florist-pay.<you>.workers.dev/x7k2pq`
 
 ## Payments
 
-Paid links are signed by a small Cloudflare Worker (`worker/`); the recipient page checks the signature and shows unpaid links as a "preview". To go live:
+Paid links are signed by a small Cloudflare Worker ([its routes and settings](worker/README.md)); the recipient page checks the signature and shows unpaid links as a "preview". To go live:
 
 1. Set up the Worker by following [Short links](#short-links-do-this-first). Payments use the same Worker, keys and storage.
 2. Fill in `worker/src/byl.mjs` with the byl.mn details.
