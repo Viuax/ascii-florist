@@ -4,6 +4,10 @@ Send a bouquet made of ASCII characters, with a note in an envelope. Pick a read
 
 Live site: https://viuax.github.io/ascii-florist/
 
+## Getting started
+
+You need Node.js 21 or newer. The site has no build step, and `npm run dev` and `npm test` work without installing anything. Only the browser smoke tests need `npm install`.
+
 - `npm run dev`: the whole site plus the payment API at http://localhost:8787 (demo payments, no money taken)
 - `npm test`: unit tests
 - `npm run smoke`: browser smoke tests (needs Google Chrome; starts its own dev server)
