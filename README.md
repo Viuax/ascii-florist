@@ -8,7 +8,7 @@ Live site: https://viuax.github.io/ascii-florist/
 
 You need Node.js 21 or newer. The site has no build step, and `npm run dev` and `npm test` work without installing anything. Only the browser smoke tests need `npm install`.
 
-- `npm run dev`: the whole site plus the payment API at http://localhost:8787 (demo payments, no money taken)
+- `npm run dev`: the whole site plus the payment API at http://localhost:8787 (demo payments, no money taken). Use another port with `PORT=3000 npm run dev`.
 - `npm test`: unit tests
 - `npm run smoke`: browser smoke tests (needs Google Chrome; starts its own dev server)
 - `npm run keygen`: make the link-signing key pair
