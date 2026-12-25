@@ -13,6 +13,13 @@ You need Node.js 21 or newer. The site has no build step, and `npm run dev` and 
 - `npm run smoke`: browser smoke tests (needs Google Chrome; starts its own dev server)
 - `npm run keygen`: make the link-signing key pair
 
+## Smoke test options
+
+- `npm run smoke -- --only <name>`: run one case; the names are in `tests/visual/cases.mjs`
+- `npm run smoke -- --shot`: also save a screenshot of each case
+- `CHROME_PATH=<path>`: use a Chrome that is not in the default macOS location
+- `SMOKE_BASE=<url/>`: test a deployed copy instead of a local server
+
 ## Short links (do this first)
 
 Links people send look like `https://ascii-florist-pay.<you>.workers.dev/x7k2pq` and show a preview card in Instagram. Until this is set up, links still work but are long (`bloom.html?d=…`).
